@@ -20,7 +20,7 @@ var skipped: bool = false:
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(28, 28)
+	custom_minimum_size = Vector2(32, 32)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -29,42 +29,101 @@ func _draw() -> void:
 	var h := size.y
 	var cx := w * 0.5
 	var cy := h * 0.5
-	var r := minf(w, h) * 0.38
+	var r := minf(w, h) * 0.40
 
 	if skipped:
-		draw_line(Vector2(cx - r, cy - r), Vector2(cx + r, cy + r), MUTED, 3.0)
-		draw_line(Vector2(cx + r, cy - r), Vector2(cx - r, cy + r), MUTED, 3.0)
+		var s := r * 0.65
+		var p0 := Vector2(cx - s, cy - s)
+		var p1 := Vector2(cx + s, cy + s)
+		var p2 := Vector2(cx + s, cy - s)
+		var p3 := Vector2(cx - s, cy + s)
+		draw_circle(Vector2(cx, cy), r * 0.85, Color(0.22, 0.20, 0.25, 0.85))
+		draw_line(p0, p1, INK, 5.0)
+		draw_line(p2, p3, INK, 5.0)
+		draw_line(p0, p1, MUTED, 2.8)
+		draw_line(p2, p3, MUTED, 2.8)
 		return
 
 	match intent_kind:
 		&"attack":
-			# Sharp comic impact bolt / blade
-			var pts := PackedVector2Array([
-				Vector2(cx + 2, cy - r),
-				Vector2(cx - r * 0.4, cy),
-				Vector2(cx + 1, cy),
-				Vector2(cx - 2, cy + r),
-				Vector2(cx + r * 0.5, cy - 1),
-				Vector2(cx, cy - 1),
+			# Chunky tilted impact blade + highlight edge
+			var blade := PackedVector2Array([
+				Vector2(cx + r * 0.85, cy - r * 0.85),
+				Vector2(cx + r * 0.20, cy - r * 0.72),
+				Vector2(cx - r * 0.55, cy + r * 0.08),
+				Vector2(cx - r * 0.12, cy + r * 0.52),
+				Vector2(cx + r * 0.68, cy - r * 0.22),
 			])
-			draw_colored_polygon(pts, ACCENT_HI)
-			var closed := pts.duplicate()
-			closed.append(pts[0])
-			draw_polyline(closed, INK, 1.8)
+			draw_colored_polygon(blade, ACCENT_HI)
+			var closed := blade.duplicate()
+			closed.append(blade[0])
+			draw_polyline(closed, INK, 2.2)
+			draw_line(
+				Vector2(cx + r * 0.60, cy - r * 0.60),
+				Vector2(cx - r * 0.22, cy + r * 0.22),
+				Color("#fff0d4"),
+				2.0
+			)
+			# Crossguard + pommel
+			draw_line(
+				Vector2(cx - r * 0.65, cy - r * 0.10),
+				Vector2(cx + r * 0.08, cy + r * 0.63),
+				INK,
+				4.5
+			)
+			draw_line(
+				Vector2(cx - r * 0.62, cy - r * 0.07),
+				Vector2(cx + r * 0.05, cy + r * 0.60),
+				PAPER,
+				2.2
+			)
+			draw_line(
+				Vector2(cx - r * 0.34, cy + r * 0.34),
+				Vector2(cx - r * 0.72, cy + r * 0.72),
+				INK,
+				4.5
+			)
+			draw_line(
+				Vector2(cx - r * 0.34, cy + r * 0.34),
+				Vector2(cx - r * 0.68, cy + r * 0.68),
+				ACCENT,
+				2.2
+			)
 		&"guard":
 			var pts := PackedVector2Array([
-				Vector2(cx - r * 0.8, cy - r * 0.8),
-				Vector2(cx + r * 0.8, cy - r * 0.8),
-				Vector2(cx + r * 0.8, cy + r * 0.1),
-				Vector2(cx, cy + r),
-				Vector2(cx - r * 0.8, cy + r * 0.1),
+				Vector2(cx - r * 0.78, cy - r * 0.82),
+				Vector2(cx + r * 0.78, cy - r * 0.82),
+				Vector2(cx + r * 0.78, cy + r * 0.12),
+				Vector2(cx, cy + r * 0.92),
+				Vector2(cx - r * 0.78, cy + r * 0.12),
 			])
 			draw_colored_polygon(pts, PAPER)
+			var right_half := PackedVector2Array([
+				Vector2(cx, cy - r * 0.82),
+				Vector2(cx + r * 0.78, cy - r * 0.82),
+				Vector2(cx + r * 0.78, cy + r * 0.12),
+				Vector2(cx, cy + r * 0.92),
+			])
+			draw_colored_polygon(right_half, Color("#b8b3aa"))
 			var closed := pts.duplicate()
 			closed.append(pts[0])
-			draw_polyline(closed, INK, 2.0)
+			draw_polyline(closed, INK, 2.4)
 		&"haggle_back":
-			draw_arc(Vector2(cx, cy - 1), r * 0.85, 0.0, TAU, 16, ACCENT_HI, 2.5)
-			draw_line(Vector2(cx - r * 0.4, cy - 1), Vector2(cx + r * 0.4, cy - 1), PAPER, 2.2)
+			var bubble := PackedVector2Array([
+				Vector2(cx - r * 0.85, cy - r * 0.72),
+				Vector2(cx + r * 0.85, cy - r * 0.72),
+				Vector2(cx + r * 0.85, cy + r * 0.35),
+				Vector2(cx + r * 0.10, cy + r * 0.35),
+				Vector2(cx - r * 0.40, cy + r * 0.85),
+				Vector2(cx - r * 0.30, cy + r * 0.35),
+				Vector2(cx - r * 0.85, cy + r * 0.35),
+			])
+			draw_colored_polygon(bubble, PAPER)
+			var closed := bubble.duplicate()
+			closed.append(bubble[0])
+			draw_polyline(closed, ACCENT_HI, 2.2)
+			for dx in [-r * 0.38, 0.0, r * 0.38]:
+				draw_circle(Vector2(cx + dx, cy - r * 0.18), 2.2, INK)
 		_:
-			draw_circle(Vector2(cx, cy), r * 0.5, MUTED)
+			draw_rect(Rect2(cx - r * 0.52, cy - r * 0.62, r * 0.36, r * 1.24), MUTED)
+			draw_rect(Rect2(cx + r * 0.16, cy - r * 0.62, r * 0.36, r * 1.24), MUTED)

@@ -43,18 +43,26 @@ func _draw() -> void:
 	var cx := w * 0.5
 	var cy := h * 0.56
 
-	# Subtle comic halftone / diagonal ink rain lines in background
-	for i in range(-4, 6):
-		var x0 := cx + float(i) * 28.0 * sc
+	# Subtle comic halftone / diagonal ink rain lines spanning full panel width
+	var rain_step := maxf(24.0, 28.0 * sc)
+	var x_cursor := -40.0 * sc
+	while x_cursor < w + 60.0 * sc:
 		draw_line(
-			Vector2(x0, 8.0 * sc),
-			Vector2(x0 - 22.0 * sc, h - 8.0 * sc),
+			Vector2(x_cursor, 6.0),
+			Vector2(x_cursor - 28.0 * sc, h - 6.0),
 			Color(0.24, 0.22, 0.29, 0.45),
 			maxf(1.0, 1.5 * sc)
 		)
+		x_cursor += rain_step
+
+	# Comic noir vignette bands at left/right margins when panel is wide
+	if w > h * 1.15:
+		var side_w := (w - h) * 0.38
+		draw_rect(Rect2(0.0, 0.0, side_w, h), Color(0.06, 0.055, 0.08, 0.35), true)
+		draw_rect(Rect2(w - side_w, 0.0, side_w, h), Color(0.06, 0.055, 0.08, 0.35), true)
 
 	# Spotlight wash behind head
-	draw_circle(Vector2(cx, cy - 22.0 * sc), 68.0 * sc, Color(0.91, 0.475, 0.169, 0.14))
+	draw_circle(Vector2(cx, cy - 22.0 * sc), 74.0 * sc, Color(0.91, 0.475, 0.169, 0.16))
 
 	match character_id:
 		&"ren":

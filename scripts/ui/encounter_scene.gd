@@ -13,6 +13,8 @@ var _card_buttons: Array[Button] = []
 var _hovered_card: CardData = null
 var _finishing_started: bool = false
 var _shake_tween: Tween
+var _deck_specs: Array[Dictionary] = []
+var _deck_counts: Dictionary = {}
 
 @onready var composure_label: Label = %ComposureLabel
 @onready var money_label: Label = %MoneyLabel
@@ -43,6 +45,7 @@ var _shake_tween: Tween
 @onready var preview_title_label: Label = %PreviewTitleLabel
 @onready var preview_body_label: Label = %PreviewBodyLabel
 @onready var turn_log_label: Label = %TurnLogLabel
+@onready var deck_summary_label: Label = %DeckSummaryLabel
 
 @onready var notebook_btn: Button = %NotebookBtn
 @onready var bag_btn: Button = %BagBtn
@@ -67,6 +70,7 @@ func _ready() -> void:
 		GameState.district_depth
 	)
 	var deck := EncounterRules.build_starter_deck()
+	_index_deck(deck)
 	var enc_seed := GameState.run_seed + GameState.turn_count * 31 + 17
 	if GameState.debug_shot_mode and enc_seed == 17:
 		enc_seed = 42
@@ -183,6 +187,7 @@ func _refresh_ui() -> void:
 		opp_status_label.visible = false
 
 	turn_log_label.text = "Turn %d\n%s" % [st.turn_index + 1, st.last_log]
+	_refresh_deck_summary()
 	undo_btn.disabled = not rules.can_undo() or st.is_finished()
 	end_turn_btn.disabled = st.is_finished()
 
@@ -190,17 +195,63 @@ func _refresh_ui() -> void:
 	_refresh_preview()
 
 
+func _index_deck(deck: Array[CardData]) -> void:
+	_deck_counts.clear()
+	_deck_specs.clear()
+	var order: Array[StringName] = []
+	var card_map: Dictionary = {}
+	for c in deck:
+		if c == null:
+			continue
+		if not _deck_counts.has(c.id):
+			_deck_counts[c.id] = 0
+			order.append(c.id)
+			card_map[c.id] = c
+		_deck_counts[c.id] = int(_deck_counts[c.id]) + 1
+	for cid in order:
+		var card: CardData = card_map[cid]
+		_deck_specs.append({
+			"id": cid,
+			"name": card.card_name,
+			"ap": card.ap_cost,
+			"count": int(_deck_counts[cid]),
+		})
+
+
+func _refresh_deck_summary() -> void:
+	var st := rules.state
+	var total := st.hand.size() + st.draw_pile.size() + st.discard_pile.size()
+	var lines: PackedStringArray = [
+		"DECK (%d)  •  Draw %d / Discard %d" % [total, st.draw_pile.size(), st.discard_pile.size()],
+	]
+	for spec in _deck_specs:
+		lines.append("%dx %s (%d AP)" % [spec["count"], spec["name"], spec["ap"]])
+	deck_summary_label.text = "\n".join(lines)
+
+
 func _rebuild_hand_buttons() -> void:
 	for btn in _card_buttons:
 		btn.queue_free()
 	_card_buttons.clear()
 
-	for i in range(rules.state.hand.size()):
-		var card := rules.state.hand[i]
+	var st := rules.state
+	for i in range(st.hand.size()):
+		var card := st.hand[i]
 		var check := rules.can_play_card(card)
+		var copies := int(_deck_counts.get(card.id, 1))
+		var copy_word := "copy" if copies == 1 else "copies"
 		var btn := Button.new()
 		btn.text = "[%s %d]" % [card.card_name, card.ap_cost]
-		btn.custom_minimum_size = Vector2(150, 52)
+		btn.tooltip_text = "%s (%d AP) — %d %s in deck (Draw %d / Discard %d)\n%s" % [
+			card.card_name,
+			card.ap_cost,
+			copies,
+			copy_word,
+			st.draw_pile.size(),
+			st.discard_pile.size(),
+			card.description,
+		]
+		btn.custom_minimum_size = Vector2(144, 52)
 		btn.focus_mode = Control.FOCUS_ALL
 		if not check.ok:
 			btn.modulate = Color(0.65, 0.63, 0.66, 0.85)
@@ -223,7 +274,11 @@ func _refresh_preview() -> void:
 		return
 
 	var prev := rules.preview_card(_hovered_card, _opponent)
-	preview_title_label.text = "%s (%d AP)" % [_hovered_card.card_name, _hovered_card.ap_cost]
+	var copies := int(_deck_counts.get(_hovered_card.id, 1))
+	var copy_note := "%dx in deck" % copies
+	preview_title_label.text = "%s (%d AP  •  %s)" % [
+		_hovered_card.card_name, _hovered_card.ap_cost, copy_note
+	]
 	if prev.playable:
 		preview_body_label.text = "%s  —  %s" % [prev.summary, _hovered_card.description]
 		if prev.resolve_delta != 0:

@@ -151,19 +151,19 @@ theme_override_constants/separation = 0
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/margin_left = 26
-theme_override_constants/margin_top = 18
-theme_override_constants/margin_right = 26
-theme_override_constants/margin_bottom = 14
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 10
 
 [node name="StageVBox" type="VBoxContainer" parent="MainVBox/MiddleHBox/StageMargin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 
 [node name="PanelsHBox" type="HBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 26
+theme_override_constants/separation = 18
 
 [node name="RenPanel" type="PanelContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox"]
 unique_name_in_owner = true
@@ -173,7 +173,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_comic")
 
 [node name="RenVBox" type="VBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="RenTag" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
 layout_mode = 2
@@ -181,14 +181,12 @@ theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 20
 text = "REN  •  DELIVERY RIDER"
 
-[node name="RenPortraitWrap" type="CenterContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="RenPortrait" type="Control" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox/RenPortraitWrap"]
+[node name="RenPortrait" type="Control" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 280)
+custom_minimum_size = Vector2(260, 220)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 script = ExtResource("2_portrait")
 
 [node name="RenComposureBar" type="ProgressBar" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
@@ -232,7 +230,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_comic")
 
 [node name="OppVBox" type="VBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="IntentBanner" type="PanelContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox"]
 unique_name_in_owner = true
@@ -246,7 +244,7 @@ alignment = 1
 
 [node name="IntentIcon" type="Control" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox/IntentBanner/IntentHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 28)
+custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 script = ExtResource("3_intent_icon")
 
@@ -257,14 +255,12 @@ theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 22
 text = "NEXT: Threaten 3"
 
-[node name="OppPortraitWrap" type="CenterContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="OppPortrait" type="Control" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox/OppPortraitWrap"]
+[node name="OppPortrait" type="Control" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(250, 250)
+custom_minimum_size = Vector2(260, 200)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 script = ExtResource("2_portrait")
 character_id = &"debt_collector"
 
@@ -386,6 +382,17 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.8, 0.76, 1)
 theme_override_font_sizes/font_size = 18
 text = "Turn 1"
+autowrap_mode = 2
+
+[node name="DeckSep" type="HSeparator" parent="MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+layout_mode = 2
+
+[node name="DeckSummaryLabel" type="Label" parent="MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.74, 0.72, 0.68, 1)
+theme_override_font_sizes/font_size = 16
+text = "Deck (10)"
 autowrap_mode = 2
 
 [node name="BottomBar" type="PanelContainer" parent="MainVBox"]
