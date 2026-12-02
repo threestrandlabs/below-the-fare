@@ -30,3 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Hidden `District` `HUD` (`CanvasLayer`) and disabled its `Camera2D` when entering `Encounter`, preventing the district HUD and camera offset/zoom from overlapping the encounter screen.
+- Made `ink_fog.gdshader` unexplored ink wash opaque with subtle paper/ink grain (keeping the soft painterly edge and readable grey explored wash), and added `FogGrid.is_entity_visible()` so opponent tokens, clue markers, and job markers stay hidden outside currently visible tiles.
+- Stopped `Home` from re-assigning a starter job and bag on return; returning home now leaves the completed job cleared and bag empty (`0/3`), with `Head out` disabled and labelled with the missing requirement until a job is picked and 3 items are packed.
+- Standardized Composure to start at max (`10/10`) on new runs and restore to max on returning home for a new night, synced from `GameState` across Home, District HUD, and Encounter.
