@@ -1,0 +1,347 @@
+extends Node2D
+## Isometric Singapore-inspired district scene ("Lorong Kabus") with turn-based grid
+## movement, AStarGrid2D click/keyboard navigation, smooth camera, and ink-wash fog.
+
+signal tile_stepped(cell: Vector2i)
+signal rest_spot_reached(cell: Vector2i)
+signal exit_reached(cell: Vector2i)
+
+const MAP_WIDTH := 24
+const MAP_HEIGHT := 24
+const STEP_DURATION := 0.11
+const FOG_RADIUS := 4
+
+const FLOOR_SOURCE_ID := 0
+const PROP_SOURCE_ID := 1
+
+const TILE_FLOOR_STREET := Vector2i(0, 0)
+const TILE_FLOOR_VOID_DECK := Vector2i(1, 0)
+const TILE_FLOOR_HAWKER := Vector2i(2, 0)
+const TILE_FLOOR_ALLEY := Vector2i(3, 0)
+const TILE_FLOOR_REST := Vector2i(4, 0)
+const TILE_FLOOR_EXIT := Vector2i(5, 0)
+
+const TILE_PROP_SHOPHOUSE := Vector2i(0, 0)
+const TILE_PROP_PILLAR := Vector2i(1, 0)
+const TILE_PROP_HAWKER := Vector2i(2, 0)
+const TILE_PROP_NOODLE := Vector2i(3, 0)
+const TILE_PROP_LIFT := Vector2i(4, 0)
+const TILE_PROP_FERN := Vector2i(5, 0)
+const TILE_PROP_CRATES := Vector2i(6, 0)
+
+const FLOOR_CHARS := {
+	",": TILE_FLOOR_VOID_DECK,
+	"P": TILE_FLOOR_VOID_DECK,
+	":": TILE_FLOOR_HAWKER,
+	"H": TILE_FLOOR_HAWKER,
+	"N": TILE_FLOOR_HAWKER,
+	";": TILE_FLOOR_ALLEY,
+	"R": TILE_FLOOR_REST,
+	"E": TILE_FLOOR_EXIT,
+	"L": TILE_FLOOR_EXIT,
+}
+
+const PROP_CHARS := {
+	"#": TILE_PROP_SHOPHOUSE,
+	"P": TILE_PROP_PILLAR,
+	"H": TILE_PROP_HAWKER,
+	"N": TILE_PROP_NOODLE,
+	"L": TILE_PROP_LIFT,
+	"F": TILE_PROP_FERN,
+	"C": TILE_PROP_CRATES,
+}
+
+const DISTRICT_MAP: PackedStringArray = [
+	"########################",
+	"#;;;#....#:::::F::H#E..#",
+	"#;C;#.##.#H:H::H:::#L#.#",
+	"#;;;..##.#:::::::::#...#",
+	"###;####.#:::H::H::#.###",
+	"#;;;;;...::::::::::..C.#",
+	"#;F#;###.::::::::::::###",
+	"#;;;.C...::::N:::::..F.#",
+	"###.####.###:R::###.####",
+	"#........:..::::..:....#",
+	"#.##.###....C..F...###.#",
+	"#.##.,,,,,,..S...,,,,,##",
+	"#....,,P,,,......,,P,,.#",
+	"#.##.,,,,,,......,,,,,##",
+	"#;##.,,P,,,.,,P,,.,,,,.#",
+	"#;C..,,,,,,.,,,,,,F,,,.#",
+	"#;;;;,,,,P,,,,,,,,P,,,.#",
+	"####;,,,,,,......,,,,,##",
+	"#;;;;;;....#.##.#......#",
+	"#;F#;;#.##.#.##.#.###.##",
+	"#;;;;;..##........#C..;#",
+	"#.##;#####.######.#.##;#",
+	"#....;;;;;........;;;;;#",
+	"########################",
+]
+
+var navigator: GridNavigator
+var fog: FogGrid
+var ren_cell: Vector2i = Vector2i(12, 12)
+var rest_cell: Vector2i = Vector2i(13, 8)
+var exit_cell: Vector2i = Vector2i(20, 1)
+
+var _pending_path: Array[Vector2i] = []
+var _is_stepping: bool = false
+var _hovered_cell: Vector2i = Vector2i(-1, -1)
+var _preview_path: Array[Vector2i] = []
+var _rested_this_visit: bool = false
+var _fog_image: Image
+var _fog_texture: ImageTexture
+var _move_tween: Tween
+var _pop_tween: Tween
+
+@onready var floor_layer: TileMapLayer = $FloorLayer
+@onready var walls_layer: TileMapLayer = $WallsLayer
+@onready var path_overlay: Node2D = $PathOverlay
+@onready var ren_token: Node2D = $WallsLayer/RenToken
+@onready var ren_sprite: Sprite2D = $WallsLayer/RenToken/Sprite2D
+@onready var camera: Camera2D = $Camera2D
+@onready var fog_rect: ColorRect = $FogLayer/FogRect
+@onready var hud: CanvasLayer = $HUD
+
+
+func _ready() -> void:
+	navigator = GridNavigator.new(MAP_WIDTH, MAP_HEIGHT)
+	fog = FogGrid.new(MAP_WIDTH, MAP_HEIGHT, FOG_RADIUS)
+
+	_build_district_map()
+	_setup_fog_shader()
+	_place_ren_instant(ren_cell)
+	fog.reveal_around(ren_cell)
+	_refresh_fog_texture()
+
+	camera.position = ren_token.position
+	camera.reset_smoothing()
+
+	path_overlay.draw.connect(_on_path_overlay_draw)
+	hud.end_turn_requested.connect(_on_hud_end_turn)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_update_hover((event as InputEventMouseMotion).position)
+		return
+
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			_handle_click()
+			return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		var dir := _key_to_direction((event as InputEventKey).keycode)
+		if dir != Vector2i.ZERO:
+			_pending_path.clear()
+			_try_single_step(dir)
+
+
+func _build_district_map() -> void:
+	floor_layer.clear()
+	walls_layer.clear()
+
+	for y in range(MAP_HEIGHT):
+		var row := DISTRICT_MAP[y]
+		for x in range(MAP_WIDTH):
+			var cell := Vector2i(x, y)
+			var ch := row[x]
+			var floor_atlas := _char_to_floor_atlas(ch)
+			floor_layer.set_cell(cell, FLOOR_SOURCE_ID, floor_atlas)
+
+			var prop_atlas := _char_to_prop_atlas(ch)
+			if prop_atlas.x >= 0:
+				walls_layer.set_cell(cell, PROP_SOURCE_ID, prop_atlas)
+				navigator.set_blocked(cell, true)
+				if ch in ["#", "P", "H", "L"]:
+					fog.set_opaque(cell, true)
+
+			match ch:
+				"S":
+					ren_cell = cell
+				"R":
+					rest_cell = cell
+				"E":
+					exit_cell = cell
+
+
+func _char_to_floor_atlas(ch: String) -> Vector2i:
+	return FLOOR_CHARS.get(ch, TILE_FLOOR_STREET)
+
+
+func _char_to_prop_atlas(ch: String) -> Vector2i:
+	return PROP_CHARS.get(ch, Vector2i(-1, -1))
+
+
+func _setup_fog_shader() -> void:
+	_fog_image = Image.create(MAP_WIDTH, MAP_HEIGHT, false, Image.FORMAT_R8)
+	_fog_texture = ImageTexture.create_from_image(_fog_image)
+
+	var mat := fog_rect.material as ShaderMaterial
+	if mat == null:
+		return
+	var origin := floor_layer.to_global(floor_layer.map_to_local(Vector2i.ZERO))
+	var axis_x := floor_layer.to_global(floor_layer.map_to_local(Vector2i(1, 0))) - origin
+	var axis_y := floor_layer.to_global(floor_layer.map_to_local(Vector2i(0, 1))) - origin
+	var det := axis_x.x * axis_y.y - axis_x.y * axis_y.x
+	var inv_x := Vector2(axis_y.y, -axis_y.x) / det
+	var inv_y := Vector2(-axis_x.y, axis_x.x) / det
+	mat.set_shader_parameter("fog_mask", _fog_texture)
+	mat.set_shader_parameter("grid_size", Vector2(MAP_WIDTH, MAP_HEIGHT))
+	mat.set_shader_parameter("inv_x", inv_x)
+	mat.set_shader_parameter("inv_y", inv_y)
+	mat.set_shader_parameter("map_origin_offset", origin)
+
+
+func _refresh_fog_texture() -> void:
+	var bytes := fog.to_mask_bytes()
+	_fog_image.set_data(MAP_WIDTH, MAP_HEIGHT, false, Image.FORMAT_R8, bytes)
+	_fog_texture.update(_fog_image)
+
+
+func _place_ren_instant(cell: Vector2i) -> void:
+	ren_cell = cell
+	ren_token.position = walls_layer.map_to_local(cell)
+
+
+func _update_hover(_screen_pos: Vector2) -> void:
+	var local_pos := floor_layer.get_local_mouse_position()
+	var cell := floor_layer.local_to_map(local_pos)
+	if cell == _hovered_cell:
+		return
+	_hovered_cell = cell
+	if navigator.is_walkable(cell) and fog.is_explored(cell):
+		_preview_path = navigator.find_path(ren_cell, cell)
+	else:
+		_preview_path.clear()
+	path_overlay.queue_redraw()
+
+
+func _handle_click() -> void:
+	var local_pos := floor_layer.get_local_mouse_position()
+	var target := floor_layer.local_to_map(local_pos)
+	if not navigator.is_walkable(target) or not fog.is_explored(target):
+		return
+	var path := navigator.find_path(ren_cell, target)
+	if path.is_empty():
+		return
+	_pending_path = path
+	if not _is_stepping:
+		_advance_path_queue()
+
+
+func _try_single_step(direction: Vector2i) -> void:
+	if _is_stepping:
+		return
+	var next_cell := navigator.step_in_direction(ren_cell, direction)
+	if next_cell == ren_cell:
+		return
+	await _step_to(next_cell)
+
+
+func _advance_path_queue() -> void:
+	while not _pending_path.is_empty():
+		var next_cell: Vector2i = _pending_path[0]
+		_pending_path.remove_at(0)
+		await _step_to(next_cell)
+		if not is_inside_tree():
+			return
+
+
+func _step_to(next_cell: Vector2i) -> void:
+	_is_stepping = true
+	ren_cell = next_cell
+	var target_pos := walls_layer.map_to_local(next_cell)
+
+	if _move_tween and _move_tween.is_valid():
+		_move_tween.kill()
+	_move_tween = create_tween()
+	_move_tween.tween_property(ren_token, "position", target_pos, STEP_DURATION) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+	_play_step_squash()
+	AudioManager.play_step()
+
+	camera.position = target_pos
+	fog.reveal_around(ren_cell)
+	_refresh_fog_texture()
+	_preview_path.clear()
+	path_overlay.queue_redraw()
+
+	GameState.advance_turn()
+	tile_stepped.emit(ren_cell)
+	_check_tile_interaction()
+
+	await _move_tween.finished
+	_is_stepping = false
+
+
+func _play_step_squash() -> void:
+	if _pop_tween and _pop_tween.is_valid():
+		_pop_tween.kill()
+	ren_sprite.scale = Vector2(1.16, 0.86)
+	_pop_tween = create_tween()
+	_pop_tween.tween_property(ren_sprite, "scale", Vector2.ONE, STEP_DURATION) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _check_tile_interaction() -> void:
+	if ren_cell == rest_cell:
+		if not _rested_this_visit:
+			_rested_this_visit = true
+			GameState.change_composure(2)
+			hud.set_status_hint(
+				"Noodle stall rest spot: hot broth restores +2 Composure."
+			)
+		else:
+			hud.set_status_hint("Noodle stall: quiet steam rises under the orange lantern.")
+		rest_spot_reached.emit(ren_cell)
+		return
+
+	_rested_this_visit = false
+	if ren_cell == exit_cell:
+		hud.set_status_hint("Lift Lobby B4: Press Go home to bank earnings, or keep exploring.")
+		exit_reached.emit(ren_cell)
+		return
+
+	hud.set_status_hint(
+		"Turn %d  •  Click a lit tile or press WASD / Arrows to step." % GameState.turn_count
+	)
+
+
+func _on_hud_end_turn() -> void:
+	_pending_path.clear()
+
+
+func _on_path_overlay_draw() -> void:
+	if not navigator.is_walkable(_hovered_cell) or not fog.is_explored(_hovered_cell):
+		return
+	var c := floor_layer.map_to_local(_hovered_cell)
+	var diamond := PackedVector2Array([
+		c + Vector2(0, -15),
+		c + Vector2(30, 0),
+		c + Vector2(0, 15),
+		c + Vector2(-30, 0),
+	])
+	path_overlay.draw_colored_polygon(diamond, Color(0.91, 0.475, 0.169, 0.22))
+	var closed := PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]])
+	path_overlay.draw_polyline(closed, Color("#e8792b"), 2.0)
+	for step_cell in _preview_path:
+		var pt := floor_layer.map_to_local(step_cell)
+		path_overlay.draw_circle(pt, 3.0, Color("#f59d56"))
+
+
+func _key_to_direction(keycode: int) -> Vector2i:
+	match keycode:
+		KEY_W, KEY_UP:
+			return Vector2i(0, -1)
+		KEY_S, KEY_DOWN:
+			return Vector2i(0, 1)
+		KEY_A, KEY_LEFT:
+			return Vector2i(-1, 0)
+		KEY_D, KEY_RIGHT:
+			return Vector2i(1, 0)
+		_:
+			return Vector2i.ZERO

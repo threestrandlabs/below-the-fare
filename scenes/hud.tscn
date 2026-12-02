@@ -1,0 +1,210 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="RootControl" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MainVBox" type="VBoxContainer" parent="RootControl"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="TopBar" type="PanelContainer" parent="RootControl/MainVBox"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+
+[node name="TopMargin" type="MarginContainer" parent="RootControl/MainVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 4
+
+[node name="TopHBox" type="HBoxContainer" parent="RootControl/MainVBox/TopBar/TopMargin"]
+layout_mode = 2
+theme_override_constants/separation = 40
+
+[node name="ComposureLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Composure 8/10"
+
+[node name="MoneyLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 24
+text = "$42"
+
+[node name="NightLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.768627, 0.737255, 1)
+theme_override_font_sizes/font_size = 24
+text = "Night 1"
+
+[node name="TopSpacer" type="Control" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="DistrictLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.705882, 0.686275, 0.65098, 1)
+theme_override_font_sizes/font_size = 22
+text = "Lorong Kabus"
+
+[node name="MiddleHBox" type="HBoxContainer" parent="RootControl/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="MapViewportArea" type="Control" parent="RootControl/MainVBox/MiddleHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="InfoPopup" type="PanelContainer" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(460, 220)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -230.0
+offset_top = -110.0
+offset_right = 230.0
+offset_bottom = 110.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="InfoVBox" type="VBoxContainer" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="InfoTitleLabel" type="Label" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 24
+text = "Notebook"
+
+[node name="InfoBodyLabel" type="Label" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 2
+
+[node name="InfoCloseBtn" type="Button" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Close"
+
+[node name="RightPanel" type="PanelContainer" parent="RootControl/MainVBox/MiddleHBox"]
+custom_minimum_size = Vector2(248, 0)
+layout_mode = 2
+
+[node name="RightMargin" type="MarginContainer" parent="RootControl/MainVBox/MiddleHBox/RightPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 12
+
+[node name="RightVBox" type="VBoxContainer" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="NotebookBtn" type="Button" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+text = "Notebook"
+
+[node name="BagBtn" type="Button" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+text = "Bag (3)"
+
+[node name="GoHomeBtn" type="Button" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+text = "Go home"
+
+[node name="RightSep" type="HSeparator" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+layout_mode = 2
+
+[node name="JobTitleLabel" type="Label" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 19
+text = "Late Parcel: Lift Lobby B4"
+autowrap_mode = 2
+
+[node name="JobHintLabel" type="Label" parent="RootControl/MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.73, 0.7, 1)
+theme_override_font_sizes/font_size = 17
+text = "Orange-lit lift lobby behind the hawker centre."
+autowrap_mode = 2
+
+[node name="BottomBar" type="PanelContainer" parent="RootControl/MainVBox"]
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+
+[node name="BottomMargin" type="MarginContainer" parent="RootControl/MainVBox/BottomBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="BottomHBox" type="HBoxContainer" parent="RootControl/MainVBox/BottomBar/BottomMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="ActionArea" type="HBoxContainer" parent="RootControl/MainVBox/BottomBar/BottomMargin/BottomHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="ExploreHintLabel" type="Label" parent="RootControl/MainVBox/BottomBar/BottomMargin/BottomHBox/ActionArea"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Explore: Click a lit tile or press WASD / Arrows to step (1 step = 1 turn)."
+
+[node name="EndTurnBtn" type="Button" parent="RootControl/MainVBox/BottomBar/BottomMargin/BottomHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(224, 52)
+layout_mode = 2
+text = "End turn"
