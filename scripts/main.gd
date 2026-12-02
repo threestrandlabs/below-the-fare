@@ -1,5 +1,5 @@
 extends Node
-## Root scene router and CLI screenshot/seed hook.
+## Root scene router, encounter push/pop flow, and CLI screenshot/seed hook.
 
 const SCENE_MAP := {
 	"district": "res://scenes/district.tscn",
@@ -8,35 +8,85 @@ const SCENE_MAP := {
 }
 
 var _current_scene: Node = null
+var _district_scene: Node = null
 
 
 func _ready() -> void:
+	GameState.encounter_requested.connect(_on_encounter_requested)
+	GameState.encounter_completed.connect(_on_encounter_completed)
+	GameState.scene_requested.connect(_on_scene_requested)
+
 	var args := _parse_user_args()
 	var seed_val := int(args.get("seed", "0"))
 	if seed_val != 0:
 		seed(seed_val)
 		GameState.reset_run(seed_val)
 
+	if args.has("opponent"):
+		GameState.active_opponent_id = StringName(String(args.get("opponent")))
+
+	var shot_path := String(args.get("shot", ""))
+	GameState.debug_shot_mode = not shot_path.is_empty()
+
 	var scene_key := String(args.get("scene", "district")).to_lower()
 	_load_scene(scene_key)
 
-	var shot_path := String(args.get("shot", ""))
 	if not shot_path.is_empty():
 		var frames := maxi(1, int(args.get("frames", "10")))
 		await _capture_and_quit(shot_path, frames)
 
 
 func _load_scene(scene_key: String) -> void:
-	if _current_scene != null:
+	if _current_scene != null and _current_scene != _district_scene:
 		_current_scene.queue_free()
 		_current_scene = null
+	if _district_scene != null:
+		_district_scene.queue_free()
+		_district_scene = null
+
 	var path: String = SCENE_MAP.get(scene_key, SCENE_MAP["district"])
 	var packed := load(path) as PackedScene
 	if packed == null:
 		push_error("Main: failed to load scene %s" % path)
 		return
-	_current_scene = packed.instantiate()
-	add_child(_current_scene)
+	var inst := packed.instantiate()
+	add_child(inst)
+	_current_scene = inst
+	if scene_key == "district":
+		_district_scene = inst
+
+
+func _on_scene_requested(scene_name: String) -> void:
+	_load_scene(scene_name.to_lower())
+
+
+func _on_encounter_requested(_opponent_id: StringName) -> void:
+	if _district_scene != null and is_instance_valid(_district_scene):
+		_district_scene.visible = false
+		_district_scene.process_mode = Node.PROCESS_MODE_DISABLED
+	var packed := load(SCENE_MAP["encounter"]) as PackedScene
+	if packed == null:
+		push_error("Main: failed to load encounter scene")
+		return
+	var enc := packed.instantiate()
+	add_child(enc)
+	_current_scene = enc
+
+
+func _on_encounter_completed(opponent_id: StringName, outcome: int) -> void:
+	if _current_scene != null and _current_scene != _district_scene:
+		_current_scene.queue_free()
+		_current_scene = null
+
+	if _district_scene != null and is_instance_valid(_district_scene):
+		_district_scene.visible = true
+		_district_scene.process_mode = Node.PROCESS_MODE_INHERIT
+		_current_scene = _district_scene
+		if _district_scene.has_method("on_encounter_returned"):
+			_district_scene.on_encounter_returned(opponent_id, outcome)
+		return
+
+	_load_scene("district")
 
 
 func _capture_and_quit(shot_path: String, frames: int) -> void:

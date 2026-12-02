@@ -9,6 +9,8 @@ signal notebook_changed(entries: Array[String])
 signal job_changed(job: JobData)
 signal turn_advanced(turn_count: int)
 signal scene_requested(scene_name: String)
+signal encounter_requested(opponent_id: StringName)
+signal encounter_completed(opponent_id: StringName, outcome: int)
 
 var composure: int = 8
 var max_composure: int = 10
@@ -19,6 +21,9 @@ var run_seed: int = 0
 var bag: Array[ItemData] = []
 var notebook: Array[String] = []
 var current_job: JobData = null
+var active_opponent_id: StringName = &"debt_collector"
+var resolved_opponents: Array[StringName] = []
+var debug_shot_mode: bool = false
 
 
 func _ready() -> void:
@@ -33,8 +38,29 @@ func reset_run(seed_value: int = 0) -> void:
 	money = 42
 	night = 1
 	turn_count = 0
+	resolved_opponents.clear()
 	_init_starter_state()
 	emit_all()
+
+
+func request_encounter(opponent_id: StringName) -> void:
+	active_opponent_id = opponent_id
+	encounter_requested.emit(opponent_id)
+
+
+func finish_encounter(opponent_id: StringName, outcome: int) -> void:
+	if outcome in [
+		EncounterState.Outcome.WON_FIGHT,
+		EncounterState.Outcome.WON_TALK,
+		EncounterState.Outcome.WON_SNEAK,
+	]:
+		if not (opponent_id in resolved_opponents):
+			resolved_opponents.append(opponent_id)
+	encounter_completed.emit(opponent_id, outcome)
+
+
+func is_opponent_resolved(opponent_id: StringName) -> bool:
+	return opponent_id in resolved_opponents
 
 
 func set_composure(value: int) -> void:

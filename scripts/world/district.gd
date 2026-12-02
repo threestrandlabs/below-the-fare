@@ -5,6 +5,7 @@ extends Node2D
 signal tile_stepped(cell: Vector2i)
 signal rest_spot_reached(cell: Vector2i)
 signal exit_reached(cell: Vector2i)
+signal encounter_triggered(opponent_id: StringName)
 
 const MAP_WIDTH := 24
 const MAP_HEIGHT := 24
@@ -28,6 +29,27 @@ const TILE_PROP_NOODLE := Vector2i(3, 0)
 const TILE_PROP_LIFT := Vector2i(4, 0)
 const TILE_PROP_FERN := Vector2i(5, 0)
 const TILE_PROP_CRATES := Vector2i(6, 0)
+
+const OPPONENT_SPAWNS := [
+	{
+		"id": &"suspicious_uncle",
+		"cell": Vector2i(10, 6),
+		"sprite": "res://assets/sprites/token_suspicious_uncle.png",
+		"label": "Uncle Lim",
+	},
+	{
+		"id": &"rival_rider",
+		"cell": Vector2i(5, 9),
+		"sprite": "res://assets/sprites/token_rival_rider.png",
+		"label": "Zul",
+	},
+	{
+		"id": &"debt_collector",
+		"cell": Vector2i(19, 5),
+		"sprite": "res://assets/sprites/token_debt_collector.png",
+		"label": "Keng",
+	},
+]
 
 const FLOOR_CHARS := {
 	",": TILE_FLOOR_VOID_DECK,
@@ -81,6 +103,7 @@ const DISTRICT_MAP: PackedStringArray = [
 var navigator: GridNavigator
 var fog: FogGrid
 var ren_cell: Vector2i = Vector2i(12, 12)
+var start_cell: Vector2i = Vector2i(13, 11)
 var rest_cell: Vector2i = Vector2i(13, 8)
 var exit_cell: Vector2i = Vector2i(20, 1)
 
@@ -93,6 +116,7 @@ var _fog_image: Image
 var _fog_texture: ImageTexture
 var _move_tween: Tween
 var _pop_tween: Tween
+var _opponent_tokens: Dictionary = {}
 
 @onready var floor_layer: TileMapLayer = $FloorLayer
 @onready var walls_layer: TileMapLayer = $WallsLayer
@@ -109,6 +133,7 @@ func _ready() -> void:
 	fog = FogGrid.new(MAP_WIDTH, MAP_HEIGHT, FOG_RADIUS)
 
 	_build_district_map()
+	_spawn_opponent_tokens()
 	_setup_fog_shader()
 	_place_ren_instant(ren_cell)
 	fog.reveal_around(ren_cell)
@@ -161,6 +186,7 @@ func _build_district_map() -> void:
 			match ch:
 				"S":
 					ren_cell = cell
+					start_cell = cell
 				"R":
 					rest_cell = cell
 				"E":
@@ -199,6 +225,33 @@ func _refresh_fog_texture() -> void:
 	var bytes := fog.to_mask_bytes()
 	_fog_image.set_data(MAP_WIDTH, MAP_HEIGHT, false, Image.FORMAT_R8, bytes)
 	_fog_texture.update(_fog_image)
+	_refresh_opponent_tokens()
+
+
+func _spawn_opponent_tokens() -> void:
+	for spawn in OPPONENT_SPAWNS:
+		var opp_id: StringName = spawn["id"]
+		var cell: Vector2i = spawn["cell"]
+		var holder := Node2D.new()
+		holder.name = "Opponent_%s" % String(opp_id)
+		holder.position = walls_layer.map_to_local(cell)
+
+		var sprite := Sprite2D.new()
+		sprite.position = Vector2(0, -18)
+		sprite.texture = load(String(spawn["sprite"])) as Texture2D
+		holder.add_child(sprite)
+
+		walls_layer.add_child(holder)
+		_opponent_tokens[opp_id] = {"node": holder, "cell": cell, "label": String(spawn["label"])}
+
+
+func _refresh_opponent_tokens() -> void:
+	for opp_id in _opponent_tokens.keys():
+		var info: Dictionary = _opponent_tokens[opp_id]
+		var node: Node2D = info["node"]
+		var cell: Vector2i = info["cell"]
+		var resolved := GameState.is_opponent_resolved(opp_id)
+		node.visible = (not resolved) and fog.is_visible(cell)
 
 
 func _place_ren_instant(cell: Vector2i) -> void:
@@ -272,10 +325,10 @@ func _step_to(next_cell: Vector2i) -> void:
 
 	GameState.advance_turn()
 	tile_stepped.emit(ren_cell)
-	_check_tile_interaction()
 
 	await _move_tween.finished
 	_is_stepping = false
+	_check_tile_interaction()
 
 
 func _play_step_squash() -> void:
@@ -288,6 +341,18 @@ func _play_step_squash() -> void:
 
 
 func _check_tile_interaction() -> void:
+	for opp_id in _opponent_tokens.keys():
+		if GameState.is_opponent_resolved(opp_id):
+			continue
+		var info: Dictionary = _opponent_tokens[opp_id]
+		var opp_cell: Vector2i = info["cell"]
+		if navigator.get_manhattan_distance(ren_cell, opp_cell) <= 1:
+			_pending_path.clear()
+			hud.set_status_hint("Blocked by %s — entering encounter." % info["label"])
+			encounter_triggered.emit(opp_id)
+			GameState.request_encounter(opp_id)
+			return
+
 	if ren_cell == rest_cell:
 		if not _rested_this_visit:
 			_rested_this_visit = true
@@ -309,6 +374,23 @@ func _check_tile_interaction() -> void:
 	hud.set_status_hint(
 		"Turn %d  •  Click a lit tile or press WASD / Arrows to step." % GameState.turn_count
 	)
+
+
+func on_encounter_returned(opp_id: StringName, outcome: int) -> void:
+	_pending_path.clear()
+	_is_stepping = false
+	if outcome == EncounterState.Outcome.LOST:
+		GameState.set_composure(maxi(4, GameState.max_composure / 2))
+		_place_ren_instant(start_cell)
+		camera.position = ren_token.position
+		camera.reset_smoothing()
+		fog.reveal_around(ren_cell)
+		hud.set_status_hint("Fled back to the block entrance. Catch your breath.")
+	elif outcome == EncounterState.Outcome.WON_SNEAK:
+		hud.set_status_hint("Slipped past %s without a scratch." % String(opp_id).replace("_", " "))
+	else:
+		hud.set_status_hint("Cleared the way past %s." % String(opp_id).replace("_", " "))
+	_refresh_fog_texture()
 
 
 func _on_hud_end_turn() -> void:
