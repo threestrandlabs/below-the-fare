@@ -24,7 +24,7 @@ const DEFAULT_UNLOCKED_CARDS: Array[StringName] = [
 	&"slip_away",
 ]
 
-var composure: int = 8
+var composure: int = 10
 var max_composure: int = 10
 var money: int = 42
 var night: int = 1
@@ -57,8 +57,8 @@ func _ready() -> void:
 
 func reset_run(seed_value: int = 0) -> void:
 	run_seed = seed_value if seed_value != 0 else randi()
-	composure = 8
 	max_composure = 10
+	composure = max_composure
 	money = 42
 	night = 1
 	turn_count = 0
@@ -305,7 +305,7 @@ func to_save_dict() -> Dictionary:
 
 func from_save_dict(data: Dictionary) -> void:
 	max_composure = maxi(1, int(data.get("max_composure", 10)))
-	composure = clampi(int(data.get("composure", 8)), 0, max_composure)
+	composure = clampi(int(data.get("composure", max_composure)), 0, max_composure)
 	money = maxi(0, int(data.get("money", 42)))
 	night = maxi(1, int(data.get("night", 1)))
 	turn_count = maxi(0, int(data.get("turn_count", 0)))

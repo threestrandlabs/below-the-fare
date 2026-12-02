@@ -55,6 +55,7 @@ func test_go_home_keeps_money_and_persistent_state_while_clearing_run_state() ->
 	var job := RunRules.load_job(&"late_delivery")
 	GameState.set_current_job(job)
 	GameState.complete_current_job()
+	GameState.set_composure(4)
 	var money_after_job := GameState.money
 	GameState.record_clue(&"clue_test", "Clue: Lift B4 key is under the counter.")
 	GameState.flat_upgrades.append(&"kettle")
@@ -64,12 +65,22 @@ func test_go_home_keeps_money_and_persistent_state_while_clearing_run_state() ->
 	assert_eq(int(summary["cut_lost"]), 0, "no cut on voluntary return home")
 	assert_eq(GameState.money, money_after_job, "go home keeps all earned money")
 	assert_eq(GameState.night, 2, "night increments on returning home")
+	assert_eq(
+		GameState.composure,
+		GameState.max_composure,
+		"resting at home restores composure to max"
+	)
 	assert_true("Clue: Lift B4 key is under the counter." in GameState.notebook, "clues kept")
 	assert_true(&"kettle" in GameState.flat_upgrades, "flat upgrades kept")
 	assert_true(&"haggle" in GameState.unlocked_cards, "unlocked cards kept")
 	assert_true(GameState.temp_buffs.is_empty(), "temporary buffs lost at run end")
 	assert_true(GameState.bag.is_empty(), "unused consumables lost at run end")
 	assert_null(GameState.current_job, "active job cleared")
+	assert_false(GameState.job_completed, "job_completed reset")
+	assert_false(
+		bool(RunRules.can_head_out(GameState.current_job, GameState.bag)["ok"]),
+		"cannot head out after return until new job and 3 items chosen"
+	)
 
 
 func test_composure_zero_cut_reduces_earnings_and_increments_night() -> void:
@@ -82,11 +93,16 @@ func test_composure_zero_cut_reduces_earnings_and_increments_night() -> void:
 	assert_gt(expected_cut, 0, "composure-zero cut is positive")
 	assert_lt(expected_cut, earned, "cut takes part of night cash, not everything")
 
+	GameState.set_composure(0)
 	var summary := GameState.return_home(true)
 	assert_eq(int(summary["cut_lost"]), expected_cut)
 	assert_eq(GameState.money, total_before_cut - expected_cut, "cut deducted from money")
 	assert_eq(GameState.night, 2, "night increments even after composure zero")
-	assert_gt(GameState.composure, 0, "composure recovers at flat for next night")
+	assert_eq(
+		GameState.composure,
+		GameState.max_composure,
+		"composure restores to max at flat for next night"
+	)
 
 
 func test_pay_rent_story_flag_never_ends_game() -> void:
@@ -139,3 +155,42 @@ func test_bag_items_usable_in_encounter() -> void:
 	assert_true(res_umb.ok)
 	assert_true(rules.state.intent_skipped, "umbrella skips opponent move")
 	assert_true(rules.state.opponent_distracted, "umbrella distracts opponent")
+
+
+func test_head_out_requires_job_and_full_bag() -> void:
+	var job := RunRules.load_job(&"late_delivery")
+	var items := RunRules.load_all_items()
+	var full_bag: Array[ItemData] = [items[0], items[1], items[2]]
+
+	var neither := RunRules.can_head_out(null, [])
+	assert_false(bool(neither["ok"]), "blocked when job and bag missing")
+	assert_true("job" in String(neither["reason"]), "reason mentions job")
+	assert_true("3 items" in String(neither["reason"]), "reason mentions 3 items")
+
+	var no_bag := RunRules.can_head_out(job, [items[0]])
+	assert_false(bool(no_bag["ok"]), "blocked with only 1 item")
+	assert_true("1/3" in String(no_bag["reason"]), "reason shows current item count")
+
+	var no_job := RunRules.can_head_out(null, full_bag)
+	assert_false(bool(no_job["ok"]), "blocked without active job")
+	assert_true("job" in String(no_job["reason"]), "reason mentions job")
+
+	var ready := RunRules.can_head_out(job, full_bag)
+	assert_true(bool(ready["ok"]), "allowed once job picked and 3 items packed")
+
+
+func test_new_run_and_return_home_composure_consistency() -> void:
+	GameState.reset_run(321)
+	assert_eq(
+		GameState.composure,
+		GameState.max_composure,
+		"new run starts at full composure"
+	)
+	GameState.change_composure(-4)
+	assert_eq(GameState.composure, 6)
+	GameState.return_home(false)
+	assert_eq(
+		GameState.composure,
+		GameState.max_composure,
+		"resting at home restores composure to max on Night 2"
+	)

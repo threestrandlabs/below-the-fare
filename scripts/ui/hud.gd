@@ -82,6 +82,10 @@ func _sync_all() -> void:
 	_on_job_changed(GameState.current_job)
 
 
+func refresh_from_state() -> void:
+	_sync_all()
+
+
 func _on_composure_changed(current: int, maximum: int) -> void:
 	composure_label.text = "Composure %d/%d" % [current, maximum]
 

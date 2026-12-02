@@ -157,13 +157,33 @@ func _return_home_night2() -> bool:
 		return false
 	await _advance_dialogue_if_open(home)
 	await _wait_frames(4)
-	if GameState.night != 2 or GameState.money <= 42:
-		push_error("Autoplay: expected Night 2 and money > 42, got N%d $%d" % [
-			GameState.night, GameState.money
-		])
+	if not _verify_night2_home_state(home, "Autoplay"):
 		return false
 	await _save_shot("D_i_home_night2.png")
 	return true
+
+
+func _verify_night2_home_state(home: Control, tag: String) -> bool:
+	var ok := true
+	if GameState.night != 2 or GameState.money <= 42:
+		push_error("%s: expected Night 2 and money > 42, got N%d $%d" % [
+			tag, GameState.night, GameState.money
+		])
+		ok = false
+	if GameState.current_job != null or not GameState.bag.is_empty():
+		push_error("%s: expected cleared job and empty bag on Night 2" % tag)
+		ok = false
+	if GameState.composure != GameState.max_composure:
+		push_error("%s: expected full composure on Night 2, got %d/%d" % [
+			tag, GameState.composure, GameState.max_composure
+		])
+		ok = false
+	var opts := home.get("options_vbox") as VBoxContainer
+	var head_btn := _find_button_containing(opts, "Head out")
+	if head_btn == null or not head_btn.disabled:
+		push_error("%s: expected disabled Head out button on Night 2" % tag)
+		ok = false
+	return ok
 
 
 func _find_button_containing(container: Control, needle: String) -> Button:
@@ -190,10 +210,7 @@ func _run_continue() -> int:
 	if home == null or GameState.current_location != "home":
 		push_error("Autoplay continue: did not load Home")
 		return 1
-	if GameState.night != 2 or GameState.money <= 42:
-		push_error("Autoplay continue: loaded wrong state N%d $%d" % [
-			GameState.night, GameState.money
-		])
+	if not _verify_night2_home_state(home, "Autoplay continue"):
 		return 1
 	await _save_shot("D_j_continue.png")
 	return 0

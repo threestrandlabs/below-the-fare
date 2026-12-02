@@ -83,6 +83,25 @@ static func validate_bag(bag_items: Array) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
+static func can_head_out(job: JobData, bag_items: Array) -> Dictionary:
+	var missing_job := job == null
+	var bag_check := validate_bag(bag_items)
+	var missing_bag := not bool(bag_check.get("ok", false))
+	if missing_job and missing_bag:
+		return {
+			"ok": false,
+			"reason": "pick a job & pack %d items (%d/%d)" % [BAG_SIZE, bag_items.size(), BAG_SIZE],
+		}
+	if missing_job:
+		return {"ok": false, "reason": "pick a job first"}
+	if missing_bag:
+		return {
+			"ok": false,
+			"reason": "pack %d items (%d/%d)" % [BAG_SIZE, bag_items.size(), BAG_SIZE],
+		}
+	return {"ok": true, "reason": ""}
+
+
 static func calculate_job_payout(job: JobData, depth: int = 1) -> int:
 	if job == null:
 		return 0
@@ -107,7 +126,8 @@ static func apply_return_home(snapshot: Dictionary, composure_zero: bool) -> Dic
 
 	var cut := calculate_composure_zero_cut(run_earnings, money) if composure_zero else 0
 	var next_money := maxi(0, money - cut)
-	var next_composure := mini(max_comp, maxi(8, max_comp - 2))
+	# Resting at home restores Composure to max on a new night.
+	var next_composure := max_comp
 
 	var notebook: Array = []
 	if snapshot.get("notebook", []) is Array:

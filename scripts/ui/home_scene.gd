@@ -34,11 +34,6 @@ func _ready() -> void:
 	theme = NoirTheme.create_theme()
 	info_popup.visible = false
 	GameState.current_location = "home"
-	GameState.ensure_starter_bag()
-	if GameState.current_job == null:
-		var jobs := RunRules.load_all_jobs()
-		if not jobs.is_empty():
-			GameState.set_current_job(jobs[0])
 
 	_all_jobs = RunRules.load_all_jobs()
 	_all_items = RunRules.load_all_items()
@@ -99,7 +94,7 @@ func _on_rent_changed(paid: bool) -> void:
 
 func _on_job_changed(job: JobData) -> void:
 	if job == null:
-		job_summary_label.text = "Active Job: None chosen"
+		job_summary_label.text = "Active Job: None chosen\nPick a job before heading out."
 	else:
 		job_summary_label.text = "Active Job: %s ($%d)\n%s" % [job.title, job.pay, job.brief]
 
@@ -171,14 +166,15 @@ func _build_main_options() -> Button:
 	)
 	_add_option_button(rent_title, rent_sub, _on_pay_rent_pressed)
 
-	var bag_ok: bool = bool(RunRules.validate_bag(GameState.bag).get("ok", false))
-	var ready: bool = GameState.current_job != null and bag_ok
-	var head_out_btn := _add_option_button(
-		"Head out",
+	var head_check := RunRules.can_head_out(GameState.current_job, GameState.bag)
+	var ready := bool(head_check["ok"])
+	var reason := String(head_check["reason"])
+	var head_title := "Head out" if ready else "Head out (%s)" % reason
+	var head_sub := (
 		"Enter Lorong Kabus and autosave at district entry." if ready
-		else "Pick a job and pack 3 items first.",
-		_on_head_out_pressed
+		else "Disabled until you %s." % reason
 	)
+	var head_out_btn := _add_option_button(head_title, head_sub, _on_head_out_pressed)
 	head_out_btn.disabled = not ready
 	if ready:
 		head_out_btn.add_theme_color_override("font_color", Color("#f59d56"))
@@ -314,7 +310,7 @@ func _on_pay_rent_pressed() -> void:
 
 
 func _on_head_out_pressed() -> void:
-	if GameState.current_job == null or not RunRules.validate_bag(GameState.bag).ok:
+	if not bool(RunRules.can_head_out(GameState.current_job, GameState.bag)["ok"]):
 		return
 	GameState.district_depth = 1
 	GameState.resolved_opponents.clear()
