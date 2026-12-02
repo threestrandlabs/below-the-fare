@@ -1,5 +1,9 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/ui/home_scene.gd" id="1_home"]
+[ext_resource type="Script" path="res://scripts/ui/home_room_canvas.gd" id="2_room"]
+[ext_resource type="PackedScene" path="res://scenes/dialogue_box.tscn" id="3_dlg"]
+
 [node name="Home" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -7,6 +11,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("1_home")
 
 [node name="Bg" type="ColorRect" parent="."]
 layout_mode = 1
@@ -15,22 +20,218 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.086, 0.082, 0.102, 1)
+color = Color(0.067, 0.063, 0.082, 1)
 
-[node name="Label" type="Label" parent="."]
+[node name="MainVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopBar" type="PanelContainer" parent="MainVBox"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+
+[node name="TopMargin" type="MarginContainer" parent="MainVBox/TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 6
+
+[node name="TopHBox" type="HBoxContainer" parent="MainVBox/TopBar/TopMargin"]
+layout_mode = 2
+theme_override_constants/separation = 32
+
+[node name="ComposureLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Composure 8/10"
+
+[node name="MoneyLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 24
+text = "$42"
+
+[node name="NightLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.784314, 0.768627, 0.737255, 1)
+theme_override_font_sizes/font_size = 24
+text = "Night 1"
+
+[node name="RentLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 22
+text = "Rent: $35 Due"
+
+[node name="TopSpacer" type="Control" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="NotebookBtn" type="Button" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 42)
+layout_mode = 2
+text = "Notebook"
+
+[node name="MenuBtn" type="Button" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 42)
+layout_mode = 2
+text = "Menu"
+
+[node name="BodyMargin" type="MarginContainer" parent="MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 18
+
+[node name="BodyHBox" type="HBoxContainer" parent="MainVBox/BodyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="LeftRoomCol" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.45
+theme_override_constants/separation = 12
+
+[node name="RoomCanvas" type="Control" parent="MainVBox/BodyMargin/BodyHBox/LeftRoomCol"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_room")
+
+[node name="CaptionPanel" type="PanelContainer" parent="MainVBox/BodyMargin/BodyHBox/LeftRoomCol"]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+
+[node name="FlatCaptionLabel" type="Label" parent="MainVBox/BodyMargin/BodyHBox/LeftRoomCol/CaptionPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.82, 0.78, 1)
+theme_override_font_sizes/font_size = 20
+text = "Flat 04-12  •  Rain on the glass. The orange rent notice hums on the fridge."
+autowrap_mode = 2
+
+[node name="RightPanel" type="PanelContainer" parent="MainVBox/BodyMargin/BodyHBox"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="RightMargin" type="MarginContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="RightVBox" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LoadoutPanel" type="PanelContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox"]
+layout_mode = 2
+
+[node name="LoadoutVBox" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/LoadoutPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="JobSummaryLabel" type="Label" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/LoadoutPanel/LoadoutVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 18
+text = "Active Job: Parcel: Floor B4 ($28)"
+autowrap_mode = 2
+
+[node name="BagSummaryLabel" type="Label" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/LoadoutPanel/LoadoutVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.82, 0.78, 1)
+theme_override_font_sizes/font_size = 17
+text = "Packed Bag (3/3): Kopi Flask, Folding Umbrella, Bribe Snacks"
+autowrap_mode = 2
+
+[node name="ModeTitleLabel" type="Label" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 24
+text = "TONIGHT'S PLAN"
+
+[node name="ModeHintLabel" type="Label" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.73, 0.7, 1)
+theme_override_font_sizes/font_size = 18
+text = "Choose a job, pack 3 items, and head into the rain."
+autowrap_mode = 2
+
+[node name="OptionsScroll" type="ScrollContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="OptionsVBox" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/OptionsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="InfoPopup" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(560, 300)
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -240.0
-offset_top = -24.0
-offset_right = 240.0
-offset_bottom = 24.0
+offset_left = -280.0
+offset_top = -150.0
+offset_right = 280.0
+offset_bottom = 150.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 28
-text = "Home Flat — Stage C (Stub)"
-horizontal_alignment = 1
-vertical_alignment = 1
+
+[node name="InfoVBox" type="VBoxContainer" parent="InfoPopup"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="InfoTitleLabel" type="Label" parent="InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 24
+text = "Notebook"
+
+[node name="InfoBodyLabel" type="Label" parent="InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 2
+
+[node name="InfoCloseBtn" type="Button" parent="InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Close"
+
+[node name="DialogueBox" parent="." instance=ExtResource("3_dlg")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

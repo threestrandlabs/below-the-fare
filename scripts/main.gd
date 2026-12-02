@@ -2,6 +2,7 @@ extends Node
 ## Root scene router, encounter push/pop flow, and CLI screenshot/seed hook.
 
 const SCENE_MAP := {
+	"menu": "res://scenes/main_menu.tscn",
 	"district": "res://scenes/district.tscn",
 	"home": "res://scenes/home.tscn",
 	"encounter": "res://scenes/encounter.tscn",
@@ -28,7 +29,7 @@ func _ready() -> void:
 	var shot_path := String(args.get("shot", ""))
 	GameState.debug_shot_mode = not shot_path.is_empty()
 
-	var scene_key := String(args.get("scene", "district")).to_lower()
+	var scene_key := String(args.get("scene", "menu")).to_lower()
 	_load_scene(scene_key)
 
 	if not shot_path.is_empty():
@@ -44,7 +45,7 @@ func _load_scene(scene_key: String) -> void:
 		_district_scene.queue_free()
 		_district_scene = null
 
-	var path: String = SCENE_MAP.get(scene_key, SCENE_MAP["district"])
+	var path: String = SCENE_MAP.get(scene_key, SCENE_MAP["menu"])
 	var packed := load(path) as PackedScene
 	if packed == null:
 		push_error("Main: failed to load scene %s" % path)
