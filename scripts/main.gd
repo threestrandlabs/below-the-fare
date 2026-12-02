@@ -29,6 +29,17 @@ func _ready() -> void:
 	var shot_path := String(args.get("shot", ""))
 	GameState.debug_shot_mode = not shot_path.is_empty()
 
+	var autoplay_mode := String(args.get("autoplay", ""))
+	if OS.is_debug_build() and not autoplay_mode.is_empty():
+		if autoplay_mode == "full":
+			SaveManager.delete_save()
+		_load_scene("menu")
+		var shots_dir := String(args.get("shots-dir", "/workspace/below-the-fare-notes/shots"))
+		var driver := AutoplayDriver.new(self, shots_dir)
+		var code := await driver.run(autoplay_mode)
+		get_tree().quit(code)
+		return
+
 	var scene_key := String(args.get("scene", "menu")).to_lower()
 	_load_scene(scene_key)
 
@@ -63,8 +74,12 @@ func _on_scene_requested(scene_name: String) -> void:
 
 func _on_encounter_requested(_opponent_id: StringName) -> void:
 	if _district_scene != null and is_instance_valid(_district_scene):
-		_district_scene.visible = false
-		_district_scene.process_mode = Node.PROCESS_MODE_DISABLED
+		if _district_scene.has_method("set_paused_for_encounter"):
+			_district_scene.set_paused_for_encounter(true)
+		else:
+			_district_scene.visible = false
+			_district_scene.process_mode = Node.PROCESS_MODE_DISABLED
+	get_viewport().canvas_transform = Transform2D.IDENTITY
 	var packed := load(SCENE_MAP["encounter"]) as PackedScene
 	if packed == null:
 		push_error("Main: failed to load encounter scene")
@@ -80,8 +95,11 @@ func _on_encounter_completed(opponent_id: StringName, outcome: int) -> void:
 		_current_scene = null
 
 	if _district_scene != null and is_instance_valid(_district_scene):
-		_district_scene.visible = true
-		_district_scene.process_mode = Node.PROCESS_MODE_INHERIT
+		if _district_scene.has_method("set_paused_for_encounter"):
+			_district_scene.set_paused_for_encounter(false)
+		else:
+			_district_scene.visible = true
+			_district_scene.process_mode = Node.PROCESS_MODE_INHERIT
 		_current_scene = _district_scene
 		if _district_scene.has_method("on_encounter_returned"):
 			_district_scene.on_encounter_returned(opponent_id, outcome)
