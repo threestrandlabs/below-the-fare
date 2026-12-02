@@ -26,3 +26,7 @@ exports/
 *.tmp
 .mcp/
 .DS_Store
+
+# Python tooling
+__pycache__/
+*.pyc
