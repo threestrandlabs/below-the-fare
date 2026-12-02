@@ -21,4 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Versioned `SaveManager` writing atomically to `user://save.json` (`.tmp` + `.bak` fallback), with v1-to-v2 schema migration, custom migration hooks, and autosaves at district entry and return home.
   - Procedural `AudioManager` using `AudioStreamGenerator` with headless- and web-safe guards.
 - **Tests**:
-  - GUT unit tests (`test_run_loop.gd`, `test_save_manager.gd`, `test_data_resources.gd`) covering job payout, voluntary return keeping money, composure-zero cut, night increments, exact-3 bag validation, save/load round-trip, corrupt-save fallback, and version migration hooks.
+  - GUT unit tests (`test_run_loop.gd`, `test_save_manager.gd`, `test_data_resources.gd`, `test_grid_navigator.gd`) covering job payout, voluntary return keeping money, composure-zero cut, night increments, exact-3 bag validation, save/load round-trip, corrupt-save fallback, version migration hooks, and district tile blocking.
+- **Verification, Polish & Exports**:
+  - Debug-only `--autoplay=<name>` playthrough driver (`AutoplayDriver`) verifying full end-to-end run loop, card hover/preview, free undo, talk-down and fight wins, job payout, exit choices, Night 2 return, and Continue save/load.
+  - Redrawn Ren delivery rider token (rounded helmet with visor, 3D orange delivery box, dark jacket, contact shadow) and Singapore-inspired district props (shophouse fronts, void-deck pillars, hawker stalls with orange lanterns, bicycle racks, storm drain grates) with expanded radius-5 visibility and ink-wash fog tuning.
+  - Tightened Encounter comic-panel layout, crisp drawn intent icons (`IntentIcon`), full deck readout, and copy-count card tooltips.
+  - Added Linux (`x86_64`) and single-threaded Web (`gl_compatibility`) export presets in `export_presets.cfg`.
+
+### Fixed
+- Hidden `District` `HUD` (`CanvasLayer`) and disabled its `Camera2D` when entering `Encounter`, preventing the district HUD and camera offset/zoom from overlapping the encounter screen.
