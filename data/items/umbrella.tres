@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"umbrella"
+item_name = "Folding Umbrella"
+effect_type = &"evade"
+effect_amount = 1
+uses = 1
+usable_in_district = false
+usable_in_encounter = true
+description = "Pop open in a tight spot: distracts opponent and skips their next move."

@@ -7,4 +7,6 @@ extends Resource
 @export var effect_type: StringName = &"composure"
 @export var effect_amount: int = 2
 @export var uses: int = 1
+@export var usable_in_district: bool = false
+@export var usable_in_encounter: bool = true
 @export_multiline var description: String = ""

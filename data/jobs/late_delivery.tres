@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="JobData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/job_data.gd" id="1_job"]
+
+[resource]
+script = ExtResource("1_job")
+id = &"late_delivery"
+title = "Late Delivery: Block 14"
+pay = 18
+district = "Lorong Kabus"
+target_type = &"void_deck"
+target_tile_description = "Orange locker bay inside Block 14 void deck."
+brief = "Deliver a warm supper box to the void-deck locker before the downpour."
+is_teaser = false

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"old_phone"
+item_name = "Old Keypad Phone"
+effect_type = &"ap"
+effect_amount = 1
+uses = 1
+usable_in_district = false
+usable_in_encounter = true
+description = "Cracked screen, full charge. Gain +1 AP this turn in an encounter."
