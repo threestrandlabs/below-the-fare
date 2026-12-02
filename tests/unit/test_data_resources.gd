@@ -56,3 +56,15 @@ func test_all_card_and_opponent_tres_load() -> void:
 		assert_gt(opp.max_composure, 0, "opponent has resolve: %s" % path)
 		assert_gt(opp.patience, 0, "opponent has patience: %s" % path)
 		assert_false(opp.intent_pattern.is_empty(), "opponent has intents: %s" % path)
+
+	var jobs := RunRules.load_all_jobs()
+	assert_eq(jobs.size(), 3, "all 3 job .tres files load")
+	for job in jobs:
+		assert_false(job.title.is_empty(), "job has title")
+		assert_gt(job.pay, 0, "job has positive pay")
+
+	var items := RunRules.load_all_items()
+	assert_eq(items.size(), 6, "all 6 item .tres files load")
+	for item in items:
+		assert_false(item.item_name.is_empty(), "item has name")
+		assert_gt(item.uses, 0, "item has positive uses")
