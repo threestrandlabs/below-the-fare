@@ -119,6 +119,11 @@ size_flags_vertical = 3
 theme_override_font_sizes/font_size = 20
 autowrap_mode = 2
 
+[node name="PopupActionsBox" type="VBoxContainer" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
 [node name="InfoCloseBtn" type="Button" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
 unique_name_in_owner = true
 layout_mode = 2

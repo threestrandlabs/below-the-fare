@@ -243,6 +243,46 @@ func lock_undo_on_reveal(reason: String = "") -> void:
 	state_changed.emit()
 
 
+func apply_bag_item(item: ItemData) -> Dictionary:
+	if item == null or state.is_finished():
+		return {"ok": false, "summary": "Cannot use item right now."}
+	if not item.usable_in_encounter:
+		return {"ok": false, "summary": "%s is only for exploring the district." % item.item_name}
+
+	_undo_stack.clear()
+	state.undo_locked = true
+	var msg := ""
+	match item.effect_type:
+		&"composure":
+			var before := state.ren_composure
+			state.ren_composure = mini(state.ren_max_composure, before + item.effect_amount)
+			msg = "Drank %s: Composure %d -> %d." % [item.item_name, before, state.ren_composure]
+		&"block":
+			state.ren_block += item.effect_amount
+			msg = "Used %s: +%d Block." % [item.item_name, item.effect_amount]
+		&"evade":
+			state.intent_skipped = true
+			state.opponent_distracted = true
+			msg = "Opened %s: skipped opponent move & Distracted." % item.item_name
+		&"talk":
+			var before_t := state.opp_talk
+			state.opp_talk = mini(state.opp_max_talk, before_t + item.effect_amount)
+			msg = "Shared %s: Talk %d -> %d." % [item.item_name, before_t, state.opp_talk]
+			if state.opp_talk >= state.opp_max_talk:
+				state.outcome = EncounterState.Outcome.WON_TALK
+		&"ap":
+			state.ap += item.effect_amount
+			msg = "Used %s: +%d AP." % [item.item_name, item.effect_amount]
+		_:
+			return {"ok": false, "summary": "No effect in encounter."}
+
+	state.last_log = msg
+	state_changed.emit()
+	if state.is_finished():
+		encounter_finished.emit(state.outcome)
+	return {"ok": true, "summary": msg}
+
+
 func reveal_draw(count: int = 1) -> Array[CardData]:
 	lock_undo_on_reveal("New card revealed.")
 	var drawn := _draw_into_hand(count)

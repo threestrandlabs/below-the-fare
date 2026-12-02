@@ -62,7 +62,10 @@ func _ready() -> void:
 	theme = NoirTheme.create_theme()
 	info_popup.visible = false
 
-	_opponent = _load_opponent(GameState.active_opponent_id)
+	_opponent = RunRules.scale_opponent_for_depth(
+		_load_opponent(GameState.active_opponent_id),
+		GameState.district_depth
+	)
 	var deck := EncounterRules.build_starter_deck()
 	var enc_seed := GameState.run_seed + GameState.turn_count * 31 + 17
 	if GameState.debug_shot_mode and enc_seed == 17:
@@ -324,12 +327,12 @@ func _on_encounter_finished(outcome: int) -> void:
 	var expr := &"resolved"
 	match outcome:
 		EncounterState.Outcome.WON_FIGHT:
-			GameState.add_money(_opponent.reward_money)
+			GameState.add_money(_opponent.reward_money, true)
 			line = _opponent.win_fight_line
 			if line.is_empty():
 				line = "Backed off. Found $%d on the meter." % _opponent.reward_money
 		EncounterState.Outcome.WON_TALK:
-			GameState.add_money(_opponent.reward_money)
+			GameState.add_money(_opponent.reward_money, true)
 			line = _opponent.win_talk_line
 			if line.is_empty():
 				line = "Calmed down and waved you through (+$%d)." % _opponent.reward_money
@@ -339,9 +342,9 @@ func _on_encounter_finished(outcome: int) -> void:
 				line = "Slipped into the side stairwell unseen."
 		EncounterState.Outcome.LOST:
 			expr = &"tense"
-			var penalty := EncounterRules.calculate_loss_penalty(GameState.money)
-			if penalty > 0:
-				GameState.add_money(-penalty)
+			var penalty := RunRules.calculate_composure_zero_cut(
+				GameState.run_earnings, GameState.money
+			)
 			line = _opponent.lose_line
 			if line.is_empty():
 				line = "Head spinning. Dropped $%d while scrambling home." % penalty
@@ -366,6 +369,7 @@ func _on_dialogue_finished() -> void:
 
 func _on_notebook_pressed() -> void:
 	AudioManager.play_ui_click()
+	_clear_popup_item_buttons()
 	var lines: PackedStringArray = []
 	for entry in GameState.notebook:
 		lines.append("- " + entry)
@@ -374,10 +378,53 @@ func _on_notebook_pressed() -> void:
 
 func _on_bag_pressed() -> void:
 	AudioManager.play_ui_click()
+	_clear_popup_item_buttons()
+	if GameState.bag.is_empty():
+		_show_info("Delivery Bag", "Bag is empty.")
+		return
 	var lines: PackedStringArray = []
+	var box := info_popup.get_node("InfoVBox") as VBoxContainer
+	var insert_idx := box.get_child_count() - 1
 	for item in GameState.bag:
+		if item == null:
+			continue
 		lines.append("- %s: %s" % [item.item_name, item.description])
-	_show_info("Delivery Bag", "\n".join(lines) if not lines.is_empty() else "Bag is empty.")
+		if item.usable_in_encounter:
+			var use_btn := Button.new()
+			use_btn.name = "BagUseBtn_%s" % String(item.id)
+			use_btn.text = "Use %s" % item.item_name
+			use_btn.pressed.connect(_on_use_bag_item.bind(item.id))
+			box.add_child(use_btn)
+			box.move_child(use_btn, insert_idx)
+			insert_idx += 1
+	_show_info("Delivery Bag", "\n".join(lines))
+
+
+func _on_use_bag_item(item_id: StringName) -> void:
+	var candidate: ItemData = null
+	for it in GameState.bag:
+		if it != null and it.id == item_id:
+			candidate = it
+			break
+	if candidate == null or not candidate.usable_in_encounter:
+		return
+	var used := GameState.consume_bag_item(item_id)
+	if used == null:
+		return
+	AudioManager.play_payout()
+	info_popup.visible = false
+	_clear_popup_item_buttons()
+	rules.apply_bag_item(used)
+	GameState.set_composure(rules.state.ren_composure)
+	if not _card_buttons.is_empty() and not rules.state.is_finished():
+		_card_buttons[0].grab_focus()
+
+
+func _clear_popup_item_buttons() -> void:
+	var box := info_popup.get_node("InfoVBox") as VBoxContainer
+	for child in box.get_children():
+		if child is Button and child != info_close_btn:
+			child.queue_free()
 
 
 func _on_flee_pressed() -> void:
@@ -388,6 +435,7 @@ func _on_flee_pressed() -> void:
 
 func _on_info_close_pressed() -> void:
 	AudioManager.play_ui_click()
+	_clear_popup_item_buttons()
 	info_popup.visible = false
 	if not _card_buttons.is_empty():
 		_card_buttons[0].grab_focus()

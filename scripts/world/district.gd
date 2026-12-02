@@ -1,10 +1,13 @@
 extends Node2D
 ## Isometric Singapore-inspired district scene ("Lorong Kabus") with turn-based grid
-## movement, AStarGrid2D click/keyboard navigation, smooth camera, and ink-wash fog.
+## movement, AStarGrid2D click/keyboard navigation, smooth camera, ink-wash fog,
+## job targets, clues, and depth exits.
 
 signal tile_stepped(cell: Vector2i)
 signal rest_spot_reached(cell: Vector2i)
 signal exit_reached(cell: Vector2i)
+signal job_completed(amount: int)
+signal clue_found(clue_id: StringName)
 signal encounter_triggered(opponent_id: StringName)
 
 const MAP_WIDTH := 24
@@ -29,27 +32,6 @@ const TILE_PROP_NOODLE := Vector2i(3, 0)
 const TILE_PROP_LIFT := Vector2i(4, 0)
 const TILE_PROP_FERN := Vector2i(5, 0)
 const TILE_PROP_CRATES := Vector2i(6, 0)
-
-const OPPONENT_SPAWNS := [
-	{
-		"id": &"suspicious_uncle",
-		"cell": Vector2i(10, 6),
-		"sprite": "res://assets/sprites/token_suspicious_uncle.png",
-		"label": "Uncle Lim",
-	},
-	{
-		"id": &"rival_rider",
-		"cell": Vector2i(5, 9),
-		"sprite": "res://assets/sprites/token_rival_rider.png",
-		"label": "Zul",
-	},
-	{
-		"id": &"debt_collector",
-		"cell": Vector2i(19, 5),
-		"sprite": "res://assets/sprites/token_debt_collector.png",
-		"label": "Keng",
-	},
-]
 
 const FLOOR_CHARS := {
 	",": TILE_FLOOR_VOID_DECK,
@@ -102,10 +84,11 @@ const DISTRICT_MAP: PackedStringArray = [
 
 var navigator: GridNavigator
 var fog: FogGrid
-var ren_cell: Vector2i = Vector2i(12, 12)
+var ren_cell: Vector2i = Vector2i(13, 11)
 var start_cell: Vector2i = Vector2i(13, 11)
 var rest_cell: Vector2i = Vector2i(13, 8)
 var exit_cell: Vector2i = Vector2i(20, 1)
+var job_target_cell: Vector2i = Vector2i(-1, -1)
 
 var _pending_path: Array[Vector2i] = []
 var _is_stepping: bool = false
@@ -117,6 +100,7 @@ var _fog_texture: ImageTexture
 var _move_tween: Tween
 var _pop_tween: Tween
 var _opponent_tokens: Dictionary = {}
+var _clues: Array[Dictionary] = []
 
 @onready var floor_layer: TileMapLayer = $FloorLayer
 @onready var walls_layer: TileMapLayer = $WallsLayer
@@ -129,11 +113,28 @@ var _opponent_tokens: Dictionary = {}
 
 
 func _ready() -> void:
+	GameState.current_location = "district"
+	GameState.ensure_starter_bag()
+	if GameState.current_job == null:
+		var jobs := RunRules.load_all_jobs()
+		if not jobs.is_empty():
+			GameState.set_current_job(jobs[0])
+
 	navigator = GridNavigator.new(MAP_WIDTH, MAP_HEIGHT)
 	fog = FogGrid.new(MAP_WIDTH, MAP_HEIGHT, FOG_RADIUS)
 
-	_build_district_map()
-	_spawn_opponent_tokens()
+	var gen := DistrictGenerator.generate(
+		DISTRICT_MAP, GameState.run_seed, GameState.district_depth
+	)
+	_build_district_map(gen["map_rows"])
+	start_cell = gen["start_cell"]
+	ren_cell = start_cell
+	rest_cell = gen["rest_cell"]
+	exit_cell = gen["exit_cell"]
+	_clues = gen["clues"]
+	_resolve_job_target_cell(gen["job_targets"])
+	_spawn_opponent_tokens(gen["opponent_spawns"])
+
 	_setup_fog_shader()
 	_place_ren_instant(ren_cell)
 	fog.reveal_around(ren_cell)
@@ -144,9 +145,23 @@ func _ready() -> void:
 
 	path_overlay.draw.connect(_on_path_overlay_draw)
 	hud.end_turn_requested.connect(_on_hud_end_turn)
+	hud.go_home_confirmed.connect(_on_go_home_confirmed)
+	hud.go_deeper_confirmed.connect(_on_go_deeper_confirmed)
+	hud.district_item_used.connect(_on_district_item_used)
+
+	if GameState.current_job != null and not GameState.job_completed:
+		hud.set_status_hint(
+			"Depth %d  •  Active job: %s ($%d)" % [
+				GameState.district_depth,
+				GameState.current_job.title,
+				RunRules.calculate_job_payout(GameState.current_job, GameState.district_depth),
+			]
+		)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud.info_popup.visible:
+		return
 	if event is InputEventMouseMotion:
 		_update_hover((event as InputEventMouseMotion).position)
 		return
@@ -164,12 +179,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_try_single_step(dir)
 
 
-func _build_district_map() -> void:
+func _build_district_map(rows: PackedStringArray) -> void:
 	floor_layer.clear()
 	walls_layer.clear()
 
 	for y in range(MAP_HEIGHT):
-		var row := DISTRICT_MAP[y]
+		var row := rows[y]
 		for x in range(MAP_WIDTH):
 			var cell := Vector2i(x, y)
 			var ch := row[x]
@@ -183,14 +198,13 @@ func _build_district_map() -> void:
 				if ch in ["#", "P", "H", "L"]:
 					fog.set_opaque(cell, true)
 
-			match ch:
-				"S":
-					ren_cell = cell
-					start_cell = cell
-				"R":
-					rest_cell = cell
-				"E":
-					exit_cell = cell
+
+func _resolve_job_target_cell(targets: Dictionary) -> void:
+	if GameState.current_job == null:
+		job_target_cell = Vector2i(-1, -1)
+		return
+	var ttype := GameState.current_job.target_type
+	job_target_cell = targets.get(ttype, exit_cell)
 
 
 func _char_to_floor_atlas(ch: String) -> Vector2i:
@@ -226,10 +240,11 @@ func _refresh_fog_texture() -> void:
 	_fog_image.set_data(MAP_WIDTH, MAP_HEIGHT, false, Image.FORMAT_R8, bytes)
 	_fog_texture.update(_fog_image)
 	_refresh_opponent_tokens()
+	path_overlay.queue_redraw()
 
 
-func _spawn_opponent_tokens() -> void:
-	for spawn in OPPONENT_SPAWNS:
+func _spawn_opponent_tokens(spawns: Array[Dictionary]) -> void:
+	for spawn in spawns:
 		var opp_id: StringName = spawn["id"]
 		var cell: Vector2i = spawn["cell"]
 		var holder := Node2D.new()
@@ -353,6 +368,34 @@ func _check_tile_interaction() -> void:
 			GameState.request_encounter(opp_id)
 			return
 
+	for clue in _clues:
+		var c_id: StringName = clue["id"]
+		if not (c_id in GameState.collected_clues) and ren_cell == clue["cell"]:
+			GameState.record_clue(c_id, String(clue["text"]))
+			AudioManager.play_payout()
+			clue_found.emit(c_id)
+			path_overlay.queue_redraw()
+			hud.set_status_hint("Clue logged to Notebook: %s" % clue["label"])
+			return
+
+	if (
+		GameState.current_job != null
+		and not GameState.job_completed
+		and ren_cell == job_target_cell
+	):
+		var paid := GameState.complete_current_job()
+		AudioManager.play_payout()
+		job_completed.emit(paid)
+		path_overlay.queue_redraw()
+		hud.set_status_hint(
+			"Job complete (+$%d)! Reach Lift Lobby B4 to go deeper or head home." % paid
+		)
+		if ren_cell == exit_cell:
+			_pending_path.clear()
+			exit_reached.emit(ren_cell)
+			hud.show_exit_choices(GameState.district_depth)
+		return
+
 	if ren_cell == rest_cell:
 		if not _rested_this_visit:
 			_rested_this_visit = true
@@ -367,8 +410,9 @@ func _check_tile_interaction() -> void:
 
 	_rested_this_visit = false
 	if ren_cell == exit_cell:
-		hud.set_status_hint("Lift Lobby B4: Press Go home to bank earnings, or keep exploring.")
+		_pending_path.clear()
 		exit_reached.emit(ren_cell)
+		hud.show_exit_choices(GameState.district_depth)
 		return
 
 	hud.set_status_hint(
@@ -380,17 +424,37 @@ func on_encounter_returned(opp_id: StringName, outcome: int) -> void:
 	_pending_path.clear()
 	_is_stepping = false
 	if outcome == EncounterState.Outcome.LOST:
-		GameState.set_composure(maxi(4, GameState.max_composure / 2))
-		_place_ren_instant(start_cell)
-		camera.position = ren_token.position
-		camera.reset_smoothing()
-		fog.reveal_around(ren_cell)
-		hud.set_status_hint("Fled back to the block entrance. Catch your breath.")
-	elif outcome == EncounterState.Outcome.WON_SNEAK:
+		GameState.return_home(true)
+		SaveManager.autosave("home")
+		GameState.scene_requested.emit("home")
+		return
+	if outcome == EncounterState.Outcome.WON_SNEAK:
 		hud.set_status_hint("Slipped past %s without a scratch." % String(opp_id).replace("_", " "))
 	else:
 		hud.set_status_hint("Cleared the way past %s." % String(opp_id).replace("_", " "))
 	_refresh_fog_texture()
+
+
+func _on_district_item_used(item: ItemData) -> void:
+	if item.effect_type == &"composure":
+		GameState.change_composure(item.effect_amount)
+		hud.set_status_hint("Drank %s: +%d Composure." % [item.item_name, item.effect_amount])
+	elif item.effect_type == &"reveal":
+		fog.reveal_around(ren_cell, item.effect_amount)
+		_refresh_fog_texture()
+		hud.set_status_hint("%s beam cleared nearby fog!" % item.item_name)
+
+
+func _on_go_home_confirmed() -> void:
+	GameState.return_home(false)
+	SaveManager.autosave("home")
+	GameState.scene_requested.emit("home")
+
+
+func _on_go_deeper_confirmed() -> void:
+	GameState.go_deeper()
+	SaveManager.autosave("district")
+	GameState.scene_requested.emit("district")
 
 
 func _on_hud_end_turn() -> void:
@@ -398,6 +462,61 @@ func _on_hud_end_turn() -> void:
 
 
 func _on_path_overlay_draw() -> void:
+	# Draw revealed clue markers
+	for clue in _clues:
+		var c_id: StringName = clue["id"]
+		var cell: Vector2i = clue["cell"]
+		if not (c_id in GameState.collected_clues) and fog.is_explored(cell):
+			var p := floor_layer.map_to_local(cell)
+			var note_poly := PackedVector2Array([
+				p + Vector2(0, -6),
+				p + Vector2(10, 0),
+				p + Vector2(0, 6),
+				p + Vector2(-10, 0),
+			])
+			path_overlay.draw_colored_polygon(note_poly, Color("#dcd7cc"))
+			path_overlay.draw_polyline(
+				PackedVector2Array([
+					note_poly[0], note_poly[1], note_poly[2], note_poly[3], note_poly[0]
+				]),
+				Color("#e8792b"),
+				2.0
+			)
+
+	# Draw revealed job target marker once explored
+	if (
+		GameState.current_job != null
+		and not GameState.job_completed
+		and navigator.is_in_bounds(job_target_cell)
+		and fog.is_explored(job_target_cell)
+	):
+		var jt := floor_layer.map_to_local(job_target_cell)
+		var ring := PackedVector2Array([
+			jt + Vector2(0, -13),
+			jt + Vector2(26, 0),
+			jt + Vector2(0, 13),
+			jt + Vector2(-26, 0),
+		])
+		path_overlay.draw_colored_polygon(ring, Color(0.91, 0.475, 0.169, 0.30))
+		path_overlay.draw_polyline(
+			PackedVector2Array([ring[0], ring[1], ring[2], ring[3], ring[0]]),
+			Color("#f59d56"),
+			2.5
+		)
+		# Floating orange diamond pin
+		var pin := PackedVector2Array([
+			jt + Vector2(0, -34),
+			jt + Vector2(7, -25),
+			jt + Vector2(0, -16),
+			jt + Vector2(-7, -25),
+		])
+		path_overlay.draw_colored_polygon(pin, Color("#e8792b"))
+		path_overlay.draw_polyline(
+			PackedVector2Array([pin[0], pin[1], pin[2], pin[3], pin[0]]),
+			Color("#16141a"),
+			2.0
+		)
+
 	if not navigator.is_walkable(_hovered_cell) or not fog.is_explored(_hovered_cell):
 		return
 	var c := floor_layer.map_to_local(_hovered_cell)
