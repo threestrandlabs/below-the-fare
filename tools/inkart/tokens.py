@@ -115,7 +115,15 @@ def _face_raw(cv, cx, cy, k, look, brow, glasses, stubble):
 
 def build_ren() -> Image.Image:
     cv = Canvas(W, H, seed=31)
-    _base(cv)
+    draw_ren(cv)
+    cv.grain(0.1)
+    return cv.image()
+
+
+def draw_ren(cv: Canvas, shadow: bool = True) -> None:
+    """Draw Ren in token space (96x128, feet near (48, 112)); use ``cv.xf`` to place."""
+    if shadow:
+        _base(cv)
     # Delivery box on the back, peeking out to the left.
     ink_box(cv, 31, 70, 13, 6.5, 26, ORANGE, line=1.2, shadow=False, top_tone=ORANGE_HI)
     cv.stroke([(22, 52), (34, 56)], 0.9, PAPER, opacity=0.8)
@@ -143,8 +151,6 @@ def build_ren() -> Image.Image:
     _shape(cv, visor, hexcol("#1f1e28"), 1.0)
     cv.stroke(hd([(40, 23), (48, 23)]), 0.9, hexcol("#7f8fb0"), opacity=0.8)
     _face(cv, 49, 31.5, 1.0, 0.4)
-    cv.grain(0.1)
-    return cv.image()
 
 
 def build_opponent(kind: str) -> Image.Image:

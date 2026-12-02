@@ -15,6 +15,7 @@ All randomness is seeded, so regenerating art is deterministic.
 
 from __future__ import annotations
 
+import contextlib
 import math
 
 import numpy as np
@@ -146,58 +147,114 @@ def resample(points: list[tuple[float, float]], step: float) -> np.ndarray:
 
 class Canvas:
     """Supersampled straight-alpha RGBA float canvas. Coordinates are in
-    *output* pixels; the canvas multiplies by SS internally."""
+    *output* pixels; the canvas multiplies by self.ss internally."""
 
-    def __init__(self, w: int, h: int, seed: int = 1, bg: np.ndarray | None = None, bg_alpha: float = 0.0):
+    def __init__(
+        self, w: int, h: int, seed: int = 1, bg: np.ndarray | None = None, bg_alpha: float = 0.0, ss: int = SS
+    ):
+        self.ss = ss
         self.w, self.h = w, h
-        self.W, self.H = w * SS, h * SS
+        self.W, self.H = w * ss, h * ss
         self.rng = np.random.default_rng(seed)
         self.rgb = np.zeros((self.H, self.W, 3), np.float32)
         self.a = np.zeros((self.H, self.W), np.float32)
         if bg is not None:
             self.rgb[:] = bg
             self.a[:] = bg_alpha
+        # Drawing transform (scale + offset) so figure code can be reused at any size.
+        self.k, self.ox, self.oy = 1.0, 0.0, 0.0
         # Shared paper-tooth field: pigment settles into the same grain everywhere.
-        self.tooth = fbm(self.W, self.H, 3.0 * SS, self.rng, 3) * 0.55 + white(self.W, self.H, self.rng) * 0.45
+        self.tooth = fbm(self.W, self.H, 3.0 * self.ss, self.rng, 3) * 0.55 + white(self.W, self.H, self.rng) * 0.45
+
+    # -- transform ----------------------------------------------------------
+
+    @contextlib.contextmanager
+    def xf(self, k: float, ox: float, oy: float):
+        """Draw subsequent shapes scaled by ``k`` and offset by (ox, oy)."""
+        old = (self.k, self.ox, self.oy)
+        self.k, self.ox, self.oy = old[0] * k, old[1] + ox * old[0], old[2] + oy * old[0]
+        try:
+            yield self
+        finally:
+            self.k, self.ox, self.oy = old
+
+    def T(self, pts):
+        return [(self.ox + x * self.k, self.oy + y * self.k) for x, y in pts]
 
     # -- masks --------------------------------------------------------------
 
     def poly_mask(self, pts, closed: bool = True) -> np.ndarray:
         img = Image.new("L", (self.W, self.H), 0)
         d = ImageDraw.Draw(img)
-        sp = [(x * SS, y * SS) for x, y in pts]
+        sp = [(x * self.ss, y * self.ss) for x, y in self.T(pts)]
         if len(sp) >= 3:
             d.polygon(sp, fill=255)
         return np.asarray(img, np.float32) / 255.0
 
     def ellipse_mask(self, cx, cy, rx, ry) -> np.ndarray:
+        (cx, cy), = self.T([(cx, cy)])
+        rx, ry = rx * self.k, ry * self.k
         img = Image.new("L", (self.W, self.H), 0)
         ImageDraw.Draw(img).ellipse(
-            [(cx - rx) * SS, (cy - ry) * SS, (cx + rx) * SS, (cy + ry) * SS], fill=255
+            [(cx - rx) * self.ss, (cy - ry) * self.ss, (cx + rx) * self.ss, (cy + ry) * self.ss], fill=255
         )
         return np.asarray(img, np.float32) / 255.0
 
     def noise(self, cell: float, octaves: int = 4) -> np.ndarray:
-        return fbm(self.W, self.H, cell * SS, self.rng, octaves)
+        return fbm(self.W, self.H, cell * self.ss, self.rng, octaves)
 
     # -- compositing --------------------------------------------------------
 
-    def paint(self, alpha: np.ndarray, color) -> None:
-        """Composite ``color`` (rgb or HxWx3 field) over the canvas with ``alpha``."""
+    def _bbox(self, alpha: np.ndarray, margin: int = 0):
+        rows = np.any(alpha > 1e-4, axis=1)
+        cols = np.any(alpha > 1e-4, axis=0)
+        if not rows.any():
+            return None
+        y0, y1 = np.argmax(rows), len(rows) - np.argmax(rows[::-1])
+        x0, x1 = np.argmax(cols), len(cols) - np.argmax(cols[::-1])
+        return (max(0, y0 - margin), min(self.H, y1 + margin), max(0, x0 - margin), min(self.W, x1 + margin))
+
+    def paint(self, alpha: np.ndarray, color, region=None) -> None:
+        """Composite ``color`` (rgb or field) over the canvas with ``alpha``.
+
+        ``alpha`` is full-canvas unless ``region`` (y0, y1, x0, x1) is given, in
+        which case ``alpha``/``color`` are already cropped to it."""
+        if region is None:
+            region = self._bbox(alpha)
+            if region is None:
+                return
+            y0, y1, x0, x1 = region
+            alpha = alpha[y0:y1, x0:x1]
+            col = np.asarray(color, np.float32)
+            if col.ndim == 3:
+                col = col[y0:y1, x0:x1]
+        else:
+            y0, y1, x0, x1 = region
+            col = np.asarray(color, np.float32)
         alpha = np.clip(alpha, 0.0, 1.0)
-        col = np.asarray(color, np.float32)
-        a0 = self.a
+        a0 = self.a[y0:y1, x0:x1]
+        rgb0 = self.rgb[y0:y1, x0:x1]
         out_a = alpha + a0 * (1.0 - alpha)
         safe = np.where(out_a > 1e-6, out_a, 1.0)
         al = alpha[..., None]
-        self.rgb = (col * al + self.rgb * (a0 * (1.0 - alpha))[..., None]) / safe[..., None]
-        self.a = out_a
+        self.rgb[y0:y1, x0:x1] = (col * al + rgb0 * (a0 * (1.0 - alpha))[..., None]) / safe[..., None]
+        self.a[y0:y1, x0:x1] = out_a
 
-    def multiply(self, alpha: np.ndarray, color) -> None:
+    def multiply(self, alpha: np.ndarray, color, region=None) -> None:
         """Glaze: darken existing pigment like a transparent wash (keeps alpha)."""
         col = np.asarray(color, np.float32)
+        if region is None:
+            region = self._bbox(alpha)
+            if region is None:
+                return
+            y0, y1, x0, x1 = region
+            alpha = alpha[y0:y1, x0:x1]
+            if col.ndim == 3:
+                col = col[y0:y1, x0:x1]
+        y0, y1, x0, x1 = region
         al = np.clip(alpha, 0.0, 1.0)[..., None]
-        self.rgb = self.rgb * (1.0 - al) + self.rgb * col * al
+        rgb0 = self.rgb[y0:y1, x0:x1]
+        self.rgb[y0:y1, x0:x1] = rgb0 * (1.0 - al) + rgb0 * col * al
 
     def erase(self, alpha: np.ndarray) -> None:
         self.a = self.a * (1.0 - np.clip(alpha, 0, 1))
@@ -224,30 +281,38 @@ class Canvas:
         darker toward the ground). ``shift`` nudges the wash slightly out of
         register with the ink line, as a hand-laid wash would be."""
         col = np.asarray(color, np.float32)
+        ss = self.ss
+        margin = int((rough * 3.0 + 2.2 * 3.0 + abs(shift) * 4.0 + 3.0) * ss)
+        reg = self._bbox(mask, margin)
+        if reg is None:
+            return np.zeros_like(mask)
+        y0, y1, x0, x1 = reg
+        h, w = y1 - y0, x1 - x0
+        mask = mask[y0:y1, x0:x1]
         if shift > 0:
-            sx = int(round(self.rng.normal(0, shift) * SS))
-            sy = int(round(self.rng.normal(0, shift) * SS))
+            sx = int(round(self.rng.normal(0, shift) * ss))
+            sy = int(round(self.rng.normal(0, shift) * ss))
             mask = np.roll(np.roll(mask, sx, axis=1), sy, axis=0)
         # Ragged, slightly bled edge.
-        soft = blur(mask, rough * SS)
-        edge_n = self.noise(6.0, 3)
+        soft = blur(mask, rough * ss)
+        edge_n = fbm(w, h, 6.0 * ss, self.rng, 3)
         m = smoothstep(0.38, 0.62, soft + (edge_n - 0.5) * 0.35 * min(1.0, rough))
-        m = np.minimum(m, smoothstep(0.0, 0.25, blur(mask, 0.6 * SS) + 0.02))
+        m = np.minimum(m, smoothstep(0.0, 0.25, blur(mask, 0.6 * ss) + 0.02))
         # Pigment pools and darkens toward the rim of the wet area.
-        inner = blur(m, 2.2 * SS)
+        inner = blur(m, 2.2 * ss)
         rim = np.clip(m - inner, 0.0, 1.0) * 3.2
         # Uneven density across the wash + granulation into the paper tooth.
-        body = self.noise(18.0, 4)
-        g = self.tooth
+        body = fbm(w, h, 18.0 * ss, self.rng, 4)
+        g = self.tooth[y0:y1, x0:x1]
         density = 1.0 + (body - 0.5) * vary * 2.0 + (g - 0.5) * gran + rim * pool
         if bloom > 0:
-            bl = smoothstep(0.55, 0.8, self.noise(10.0, 3))
+            bl = smoothstep(0.55, 0.8, fbm(w, h, 10.0 * ss, self.rng, 3))
             density -= bl * bloom
         if grad is not None:
             (gx, gy), amt = grad
             ys, xs = np.nonzero(m > 0.05)
             if len(xs):
-                yy, xx = np.mgrid[0 : self.H, 0 : self.W].astype(np.float32)
+                yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
                 proj = xx * gx + yy * gy
                 pv = proj[ys, xs]
                 lo, hi = float(pv.min()), float(pv.max())
@@ -257,10 +322,12 @@ class Canvas:
         field = np.clip(col * shade, 0.0, 1.0)
         a = m * opacity * np.clip(0.88 + (g - 0.5) * gran * 0.5 + rim * 0.25, 0.0, 1.0)
         if glaze:
-            self.multiply(a, field)
+            self.multiply(a, field, reg)
         else:
-            self.paint(a, field)
-        return m
+            self.paint(a, field, reg)
+        full = np.zeros((self.H, self.W), np.float32)
+        full[y0:y1, x0:x1] = m
+        return full
 
     def stroke(
         self,
@@ -278,6 +345,9 @@ class Canvas:
         """Variable-width brush line through ``pts`` (output-pixel coords)."""
         if len(pts) < 2:
             return
+        pts = self.T(pts)
+        width *= self.k
+        wobble *= self.k
         path = catmull(list(pts), 10) if smooth and len(pts) > 2 else list(pts)
         p = resample(path, 0.6)
         n = len(p)
@@ -303,28 +373,36 @@ class Canvas:
         press = np.interp(np.arange(n), np.linspace(0, n - 1, kp), self.rng.normal(0, 1, kp))
         r = (width * 0.5) * np.maximum(0.08, prof) * (1.0 + press * pressure)
         r = np.maximum(r, 0.18)
-        left = (p + norm * r[:, None]) * SS
-        right = (p - norm * r[:, None]) * SS
+        left = (p + norm * r[:, None]) * self.ss
+        right = (p - norm * r[:, None]) * self.ss
         poly = [tuple(q) for q in left] + [tuple(q) for q in right[::-1]]
         img = Image.new("L", (self.W, self.H), 0)
         d = ImageDraw.Draw(img)
         d.polygon(poly, fill=255)
         # Round-ish blunt caps where the stroke is still wide.
         for idx in (0, n - 1):
-            rr = r[idx] * SS
-            if rr > SS * 0.6:
-                cx, cy = p[idx] * SS
+            rr = r[idx] * self.ss
+            if rr > self.ss * 0.6:
+                cx, cy = p[idx] * self.ss
                 d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=255)
-        m = np.asarray(img, np.float32) / 255.0
+        allp = np.concatenate([left, right], axis=0)
+        pad = int(np.max(r) * self.ss) + 4
+        x0 = max(0, int(allp[:, 0].min()) - pad)
+        x1 = min(self.W, int(allp[:, 0].max()) + pad)
+        y0 = max(0, int(allp[:, 1].min()) - pad)
+        y1 = min(self.H, int(allp[:, 1].max()) + pad)
+        if x1 <= x0 or y1 <= y0:
+            return
+        m = np.asarray(img, np.float32)[y0:y1, x0:x1] / 255.0
+        g = self.tooth[y0:y1, x0:x1]
         if dry > 0:
             # Dry brush: bristles skip across the paper tooth.
-            streak = self.tooth * 0.6 + self.noise(1.2, 2) * 0.4
+            streak = g * 0.6 + fbm(x1 - x0, y1 - y0, 1.2 * self.ss, self.rng, 2) * 0.4
             thr = 0.2 + dry * 0.3
             m *= smoothstep(thr - 0.06, thr + 0.06, streak)
         if clip is not None:
-            m *= clip
-        g = self.tooth
-        self.paint(m * opacity * np.clip(0.9 + (g - 0.5) * 0.25, 0, 1), color)
+            m *= clip[y0:y1, x0:x1]
+        self.paint(m * opacity * np.clip(0.9 + (g - 0.5) * 0.25, 0, 1), color, (y0, y1, x0, x1))
 
     def line(self, p0, p1, width: float, color=INK, **kw) -> None:
         """Straight inked line with slight overshoot, like comic inking."""
@@ -373,11 +451,13 @@ class Canvas:
         density_field: np.ndarray | None = None,
     ) -> None:
         """Pen hatching across ``region`` (a coverage mask)."""
+        spacing *= self.k
+        width *= self.k
         ys, xs = np.nonzero(region > 0.05)
         if len(xs) == 0:
             return
-        x0, x1 = xs.min() / SS, xs.max() / SS
-        y0, y1 = ys.min() / SS, ys.max() / SS
+        x0, x1 = xs.min() / self.ss, xs.max() / self.ss
+        y0, y1 = ys.min() / self.ss, ys.max() / self.ss
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         R = math.hypot(x1 - x0, y1 - y0) / 2 + 4
         ang = math.radians(angle_deg)
@@ -399,29 +479,37 @@ class Canvas:
             line_pts = a[None, :] + (b - a)[None, :] * ts[:, None]
             line_pts += v[None, :] * self.rng.normal(0, 0.18, n)[:, None]
             ww = max(0.3, width * (0.75 + self.rng.random() * 0.5))
-            d.line([(q[0] * SS, q[1] * SS) for q in line_pts], fill=255, width=max(1, int(round(ww * SS))))
+            d.line([(q[0] * self.ss, q[1] * self.ss) for q in line_pts], fill=255, width=max(1, int(round(ww * self.ss))))
             off += spacing * (0.85 + self.rng.random() * 0.3)
-        m = np.asarray(img, np.float32) / 255.0
-        m = blur(m, 0.35 * SS) * 1.15
-        edge = smoothstep(0.2, 0.7, blur(region, 0.8 * SS) + (self.noise(5.0, 2) - 0.5) * 0.5)
+        reg = self._bbox(region, int(3 * self.ss))
+        if reg is None:
+            return
+        ry0, ry1, rx0, rx1 = reg
+        m = np.asarray(img, np.float32)[ry0:ry1, rx0:rx1] / 255.0
+        m = blur(m, 0.35 * self.ss) * 1.15
+        rc = region[ry0:ry1, rx0:rx1]
+        nz = fbm(rx1 - rx0, ry1 - ry0, 5.0 * self.ss, self.rng, 2)
+        edge = smoothstep(0.2, 0.7, blur(rc, 0.8 * self.ss) + (nz - 0.5) * 0.5)
         m *= edge
         if density_field is not None:
-            m *= density_field
-        self.paint(np.clip(m, 0, 1) * opacity, color)
+            m *= density_field[ry0:ry1, rx0:rx1]
+        self.paint(np.clip(m, 0, 1) * opacity, color, reg)
 
     def crosshatch(self, region, angle, spacing, width=0.7, color=INK, opacity=0.8, layers=2, **kw):
         for i in range(layers):
             self.hatch(region, angle + i * 62.0, spacing * (1.0 + i * 0.15), width, color, opacity * (1.0 - i * 0.15), **kw)
 
     def splatter(self, cx, cy, spread, count, rmin=0.3, rmax=1.4, color=INK, opacity=0.9, region=None):
+        (cx, cy), = self.T([(cx, cy)])
+        spread, rmin, rmax = spread * self.k, rmin * self.k, rmax * self.k
         img = Image.new("L", (self.W, self.H), 0)
         d = ImageDraw.Draw(img)
         for _ in range(count):
             ang = self.rng.random() * math.tau
             dist = abs(self.rng.normal(0, spread))
-            x = (cx + math.cos(ang) * dist) * SS
-            y = (cy + math.sin(ang) * dist * 0.6) * SS
-            r = (rmin + (rmax - rmin) * self.rng.random() ** 2.5) * SS
+            x = (cx + math.cos(ang) * dist) * self.ss
+            y = (cy + math.sin(ang) * dist * 0.6) * self.ss
+            r = (rmin + (rmax - rmin) * self.rng.random() ** 2.5) * self.ss
             d.ellipse([x - r, y - r, x + r, y + r], fill=255)
         m = np.asarray(img, np.float32) / 255.0
         if region is not None:
@@ -430,9 +518,13 @@ class Canvas:
 
     def shadow(self, mask: np.ndarray, opacity: float = 0.5, soft: float = 2.5, color=INK) -> None:
         """Soft, slightly ragged contact shadow."""
-        m = blur(mask, soft * SS)
-        m = m * (0.85 + (self.noise(6.0, 2) - 0.5) * 0.4)
-        self.paint(np.clip(m, 0, 1) * opacity, color)
+        reg = self._bbox(mask, int(soft * 3.5 * self.ss) + 2)
+        if reg is None:
+            return
+        y0, y1, x0, x1 = reg
+        m = blur(mask[y0:y1, x0:x1], soft * self.ss)
+        m = m * (0.85 + (fbm(x1 - x0, y1 - y0, 6.0 * self.ss, self.rng, 2) - 0.5) * 0.4)
+        self.paint(np.clip(m, 0, 1) * opacity, color, reg)
 
     def grain(self, amount: float = 0.08) -> None:
         """Final paper tooth over painted areas."""

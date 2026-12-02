@@ -79,13 +79,12 @@ def _stipple(cv, region, n, color, rmax=0.7, opacity=0.6):
         return
     from PIL import ImageDraw
 
-    from brush import SS
-
+    
     img = Image.new("L", (cv.W, cv.H), 0)
     d = ImageDraw.Draw(img)
     idx = cv.rng.integers(0, len(xs), n)
     for i in idx:
-        r = cv.rng.uniform(0.25, rmax) * SS
+        r = cv.rng.uniform(0.25, rmax) * cv.ss
         x, y = xs[i], ys[i]
         d.ellipse([x - r, y - r, x + r, y + r], fill=255)
     cv.paint(np.asarray(img, np.float32) / 255.0 * opacity, color)
@@ -226,9 +225,9 @@ def floor_rest(variant):
     # Warm lantern glow pooled on the ground
     c = (TW / 2, TH / 2)
     glow = cv.ellipse_mask(c[0], c[1], 44, 20)
-    from brush import blur, SS
+    from brush import blur
 
-    cv.paint(blur(glow, 8 * SS) * m * 0.35, ORANGE_HI)
+    cv.paint(blur(glow, 8 * cv.ss) * m * 0.35, ORANGE_HI)
     # Woven orange mat
     mat = [_iso_pt(0.25, 0.25), _iso_pt(0.75, 0.25), _iso_pt(0.75, 0.75), _iso_pt(0.25, 0.75)]
     mm = cv.poly_mask(mat)
@@ -287,9 +286,9 @@ def _prop_canvas(seed):
 
 
 def _glow(cv, cx, cy, rx, ry, opacity=0.35, color=ORANGE_HI):
-    from brush import SS, blur
+    from brush import blur
 
-    g = blur(cv.ellipse_mask(cx, cy, rx, ry), max(rx, ry) * 0.6 * SS)
+    g = blur(cv.ellipse_mask(cx, cy, rx, ry), max(rx, ry) * 0.6 * cv.ss)
     cv.paint(np.clip(g * 1.6, 0, 1) * opacity, color)
 
 
