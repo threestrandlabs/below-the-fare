@@ -31,9 +31,12 @@ func _initialize() -> void:
 	floors_img.save_png("res://assets/tiles/surface_floors.png")
 	props_img.save_png("res://assets/tiles/surface_props.png")
 	ren_img.save_png("res://assets/sprites/ren_token.png")
-	_build_opponent_token(&"debt_collector").save_png("res://assets/sprites/token_debt_collector.png")
-	_build_opponent_token(&"rival_rider").save_png("res://assets/sprites/token_rival_rider.png")
-	_build_opponent_token(&"suspicious_uncle").save_png("res://assets/sprites/token_suspicious_uncle.png")
+	var opp_collector := _build_opponent_token(&"debt_collector")
+	opp_collector.save_png("res://assets/sprites/token_debt_collector.png")
+	var opp_rider := _build_opponent_token(&"rival_rider")
+	opp_rider.save_png("res://assets/sprites/token_rival_rider.png")
+	var opp_uncle := _build_opponent_token(&"suspicious_uncle")
+	opp_uncle.save_png("res://assets/sprites/token_suspicious_uncle.png")
 
 	var err := _save_tileset(floors_img, props_img)
 	print("Generated art & tileset: ", error_string(err))
@@ -45,37 +48,41 @@ func _build_floors_atlas() -> Image:
 	var img := Image.create(cols * 64, 32, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	# 0: Wet street asphalt (subtle rain sheen, no repetitive stamped blobs)
-	_fill_iso_diamond(img, 0, 0, Color("#49474f"), Color("#3e3c44"))
-	_draw_iso_edge_outline(img, 0, 0, Color("#2a2830"))
-	_draw_2to1_segment(img, 20, 14, 5, 1, Color("#575560"))
-	_draw_2to1_segment(img, 36, 18, -4, 1, Color("#35333a"))
+	# 0: Wet street asphalt (subtle rain sheen + faint lane dash)
+	_fill_iso_diamond(img, 0, 0, Color("#504e58"), Color("#45434c"))
+	_draw_iso_edge_outline(img, 0, 0, Color("#292730"))
+	_draw_2to1_segment(img, 18, 14, 6, 1, Color("#62606e"))
+	_draw_2to1_segment(img, 36, 18, -5, 1, Color("#3a3842"))
 
 	# 1: Void deck concrete slab
-	_fill_iso_diamond(img, 64, 0, Color("#8f8c85"), Color("#7c7972"))
-	_draw_iso_edge_outline(img, 64, 0, Color("#3a3836"))
-	_draw_2to1_segment(img, 80, 8, 15, 1, Color("#67645e"))
-	_draw_2to1_segment(img, 112, 8, -15, 1, Color("#67645e"))
+	_fill_iso_diamond(img, 64, 0, Color("#96928b"), Color("#837f78"))
+	_draw_iso_edge_outline(img, 64, 0, Color("#3c3a37"))
+	_draw_2to1_segment(img, 80, 8, 15, 1, Color("#6e6b64"))
+	_draw_2to1_segment(img, 112, 8, -15, 1, Color("#6e6b64"))
 
 	# 2: Hawker centre tiled floor
-	_fill_iso_diamond(img, 128, 0, Color("#a09a90"), Color("#878177"))
-	_draw_iso_checker(img, 128, 0, Color("#a09a90"), Color("#878177"))
+	_fill_iso_diamond(img, 128, 0, Color("#aba499"), Color("#8f887e"))
+	_draw_iso_checker(img, 128, 0, Color("#aba499"), Color("#8f887e"))
 	_draw_iso_edge_outline(img, 128, 0, Color("#3d3a36"))
 
-	# 3: Narrow alley / storm drain
-	_fill_iso_diamond(img, 192, 0, Color("#403e44"), Color("#323036"))
+	# 3: Roadside storm drain grate (walkable concrete kerb + parallel cast-iron bars)
+	_fill_iso_diamond(img, 192, 0, Color("#5b5962"), Color("#4b4952"))
 	_draw_iso_edge_outline(img, 192, 0, INK_SOFT)
-	for g in range(3):
-		_draw_2to1_segment(img, 214 + g * 4, 14 + g * 2, 6, 1, Color("#1f1e24"))
+	_fill_sub_diamond(img, 192 + 32, 16, 11, Color("#19181f"), Color("#787682"))
+	for g in range(4):
+		var bx := 192 + 16 + g * 5
+		var by := 16 - g * 2
+		_draw_2to1_segment(img, bx, by, 6, 1, Color("#858390"))
+		_draw_2to1_segment(img, bx, by - 1, 6, 1, Color("#b0aeb9"))
 
 	# 4: Noodle stall rest spot (warm plaza + orange mat accent)
-	_fill_iso_diamond(img, 256, 0, Color("#9c9386"), Color("#877e72"))
+	_fill_iso_diamond(img, 256, 0, Color("#a39a8c"), Color("#8d8477"))
 	_draw_iso_edge_outline(img, 256, 0, INK_SOFT)
 	_fill_sub_diamond(img, 256 + 32, 16, 14, ORANGE_MID, ORANGE_HI)
 	_fill_sub_diamond(img, 256 + 32, 16, 8, Color("#c7bfb2"), Color("#ded8cc"))
 
 	# 5: Lift lobby threshold (metal plate + orange floor arrow)
-	_fill_iso_diamond(img, 320, 0, Color("#6a6970"), Color("#56555c"))
+	_fill_iso_diamond(img, 320, 0, Color("#74737b"), Color("#5f5e66"))
 	_draw_iso_edge_outline(img, 320, 0, INK)
 	_fill_sub_diamond(img, 320 + 32, 16, 10, ORANGE_MID, ORANGE_HI)
 	_fill_sub_diamond(img, 320 + 32, 16, 4, Color("#ffe3b8"), ORANGE_HI)
@@ -84,28 +91,27 @@ func _build_floors_atlas() -> Image:
 
 
 func _build_props_atlas() -> Image:
-	var cols := 7
+	var cols := 8
 	var img := Image.create(cols * 64, 80, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	# 0: Shophouse block (tall 3-tone iso prism + shuttered windows)
+	# 0: Shophouse front (tall 3-tone iso prism, awning ledge, shutters, orange neon sign)
 	_draw_iso_box(img, 0, 80, 44, WALL_TOP, WALL_LEFT, WALL_RIGHT, INK)
 	_draw_shophouse_details(img, 0, 80)
 
-	# 1: Void deck concrete pillar + half-wall
-	_draw_iso_box(img, 64, 80, 38, CONCRETE_TOP, CONCRETE_LEFT, CONCRETE_RIGHT, INK)
-	_draw_pillar_details(img, 64, 80)
+	# 1: Void deck concrete pillar (slimmer column on flared plinth + block number)
+	_draw_void_deck_pillar(img, 64, 80)
 
-	# 2: Hawker food stall with orange-trimmed awning
-	_draw_iso_box(img, 128, 80, 18, Color("#b5b0a8"), Color("#86827b"), Color("#5c5954"), INK)
+	# 2: Hawker food stall with orange-trimmed awning & glowing lantern sign
+	_draw_iso_box(img, 128, 80, 18, Color("#beb9b0"), Color("#8e8a82"), Color("#63605a"), INK)
 	_draw_hawker_awning(img, 128, 80)
 
-	# 3: Late-night noodle stall (orange lantern + steam bowl sign)
-	_draw_iso_box(img, 192, 80, 18, Color("#b8afa2"), Color("#877f75"), Color("#5c564f"), INK)
+	# 3: Late-night noodle stall (orange lantern + steam pot + stools)
+	_draw_iso_box(img, 192, 80, 18, Color("#c0b7aa"), Color("#8e867c"), Color("#635c55"), INK)
 	_draw_noodle_stall_details(img, 192, 80)
 
 	# 4: Lift lobby wall + metal doors + orange call indicator
-	_draw_iso_box(img, 256, 80, 42, Color("#b9b8be"), Color("#88878f"), Color("#5a5961"), INK)
+	_draw_iso_box(img, 256, 80, 42, Color("#c2c1c7"), Color("#908f97"), Color("#605f68"), INK)
 	_draw_lift_lobby_details(img, 256, 80)
 
 	# 5: Potted fern (terracotta pot + connected arching fronds)
@@ -114,6 +120,9 @@ func _build_props_atlas() -> Image:
 	# 6: Street bollard + delivery crates with orange tape
 	_draw_crates_and_bollard(img, 384, 80)
 
+	# 7: Bicycle rack with parked delivery bicycle
+	_draw_bicycle_rack(img, 448, 80)
+
 	return img
 
 
@@ -121,40 +130,63 @@ func _build_ren_token() -> Image:
 	var img := Image.create(48, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
-	# Ground contact shadow
-	_fill_ellipse(img, 24, 56, 13, 6, SHADOW_CAST)
+	# Ground contact shadow (1-tile footprint anchor)
+	_fill_ellipse(img, 24, 57, 13, 5, SHADOW_CAST)
 
-	# Legs and sneakers (staggered iso stance)
-	_fill_rect_outlined(img, 17, 43, 6, 12, Color("#2a2c38"), INK)
-	_fill_rect_outlined(img, 25, 43, 6, 12, Color("#20222c"), INK)
-	_fill_rect_outlined(img, 16, 52, 7, 4, Color("#dcd8cf"), INK)
-	_fill_rect_outlined(img, 25, 52, 7, 4, Color("#b8b4ac"), INK)
+	# Staggered walking/riding stance (dark trousers + boots with pale sole trim)
+	_fill_rect_outlined(img, 17, 42, 6, 12, Color("#242632"), INK)
+	_fill_rect_outlined(img, 25, 43, 6, 12, Color("#2f3140"), INK)
+	_fill_rect_outlined(img, 16, 51, 7, 5, Color("#1b1a22"), INK)
+	_fill_rect(img, 17, 54, 5, 1, Color("#c8c3b8"))
+	_fill_rect_outlined(img, 25, 52, 8, 5, Color("#25242e"), INK)
+	_fill_rect(img, 26, 55, 6, 1, Color("#dcd7cc"))
 
-	# Orange delivery backpack on back-left (visible in 3/4 iso)
-	_fill_rect_outlined(img, 9, 25, 11, 16, ORANGE_MID, INK)
-	_fill_rect(img, 10, 26, 9, 4, ORANGE_HI)
-	_fill_rect(img, 10, 36, 9, 4, ORANGE_DARK)
-	_fill_rect(img, 11, 31, 7, 2, Color("#f2ede4"))
+	# 3D isometric orange delivery box strapped on Ren's back-left
+	_draw_small_iso_box(img, 13, 42, 8, 12, ORANGE_HI, ORANGE_MID, ORANGE_DARK, INK)
+	_draw_2to1_segment(img, 7, 33, 3, 1, Color("#f5f0e6"))
 
-	# Rider jacket torso
-	_fill_rect_outlined(img, 17, 26, 15, 18, Color("#3a3946"), INK)
-	_fill_rect(img, 18, 27, 6, 14, Color("#4b4a5a"))
-	_fill_rect(img, 25, 27, 6, 15, Color("#2b2a34"))
-	# Reflective chest strip
-	_fill_rect(img, 24, 31, 7, 2, ORANGE_HI)
+	# Dark rider jacket torso + orange crossbody bag strap + front arm
+	_fill_rect_outlined(img, 18, 26, 14, 18, Color("#36333f"), INK)
+	_fill_rect(img, 19, 27, 6, 15, Color("#464354"))
+	_fill_rect(img, 26, 27, 5, 16, Color("#26242e"))
+	for s in range(6):
+		_fill_rect(img, 20 + s * 2, 28 + s * 2, 2, 2, ORANGE_MID)
+	_fill_rect(img, 21, 29, 2, 2, ORANGE_HI)
+	# Front bent sleeve & dark glove
+	_fill_rect_outlined(img, 28, 29, 6, 10, Color("#3b3948"), INK)
+	_fill_rect_outlined(img, 30, 38, 4, 4, Color("#1d1c24"), INK)
 
-	# Head + Helmet (slightly chamfered silhouette)
-	_fill_rect_outlined(img, 16, 10, 17, 16, Color("#dcd8cf"), INK)
-	img.set_pixel(16, 10, Color(0, 0, 0, 0))
-	img.set_pixel(32, 10, Color(0, 0, 0, 0))
-	img.set_pixel(17, 11, INK)
-	img.set_pixel(31, 11, INK)
-	_fill_rect(img, 17, 11, 8, 6, Color("#eeebe3"))
-	_fill_rect(img, 26, 12, 6, 12, Color("#b2aea6"))
-	# Helmet stripe + dark visor
-	_fill_rect(img, 20, 11, 7, 3, ORANGE_MID)
-	_fill_rect(img, 22, 17, 10, 6, Color("#1c1b24"))
-	_fill_rect(img, 23, 18, 4, 2, Color("#6a7388"))
+	# Rounded open-face riding helmet (curved dome + tapered jaw, matches PortraitCanvas)
+	_fill_rounded_head(img, 16, 8, 17, 17, Color("#dcd7cc"), Color("#a6a197"), INK)
+	# Taper jaw corners so helmet + chin read as rounded head, not a box
+	for erase_pt in [
+		Vector2i(16, 8), Vector2i(17, 8), Vector2i(31, 8), Vector2i(32, 8),
+		Vector2i(16, 9), Vector2i(32, 9),
+		Vector2i(16, 23), Vector2i(16, 24), Vector2i(32, 23), Vector2i(32, 24),
+	]:
+		img.set_pixel(erase_pt.x, erase_pt.y, Color(0, 0, 0, 0))
+	for edge_pt in [
+		Vector2i(18, 9), Vector2i(30, 9),
+		Vector2i(17, 23), Vector2i(31, 23),
+	]:
+		img.set_pixel(edge_pt.x, edge_pt.y, INK)
+	_fill_rect(img, 19, 10, 7, 4, Color("#eeeae1"))
+	# Signature orange center helmet stripe
+	_fill_rect(img, 22, 9, 5, 5, ORANGE_MID)
+	_fill_rect(img, 23, 9, 3, 2, ORANGE_HI)
+	# Tinted wrap-around visor across upper brow
+	_fill_rect(img, 21, 14, 11, 5, Color("#1d1c26"))
+	_fill_rect(img, 23, 15, 4, 1, Color("#7c8ba6"))
+	_fill_rect(img, 28, 16, 2, 1, Color("#5b6880"))
+	# Warm face visible below visor inside open helmet
+	_fill_rect(img, 21, 19, 7, 5, Color("#cfc7ba"))
+	_fill_rect(img, 28, 19, 3, 4, Color("#a89e90"))
+	img.set_pixel(24, 21, INK)
+	img.set_pixel(28, 21, INK)
+	_fill_rect(img, 24, 23, 3, 1, INK_SOFT)
+	# Neck / jacket collar connecting head cleanly to torso
+	_fill_rect(img, 21, 24, 8, 2, Color("#2a2834"))
+	_fill_rect(img, 23, 24, 4, 2, Color("#b8afa2"))
 
 	return img
 
@@ -162,7 +194,7 @@ func _build_ren_token() -> Image:
 func _build_opponent_token(kind: StringName) -> Image:
 	var img := Image.create(48, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	_fill_ellipse(img, 24, 56, 13, 6, SHADOW_CAST)
+	_fill_ellipse(img, 24, 57, 13, 5, SHADOW_CAST)
 
 	# Boots / stance
 	_fill_rect_outlined(img, 17, 43, 6, 12, Color("#24222c"), INK)
@@ -172,29 +204,32 @@ func _build_opponent_token(kind: StringName) -> Image:
 
 	match kind:
 		&"debt_collector":
-			# Trench coat + clipboard
+			# Trench coat + orange tie + metal clipboard
 			_fill_rect_outlined(img, 15, 25, 18, 20, Color("#2e2c38"), INK)
 			_fill_rect(img, 21, 27, 5, 14, Color("#d8d3c8"))
 			_fill_rect(img, 22, 29, 3, 7, ORANGE_MID)
 			_fill_rect_outlined(img, 30, 30, 7, 10, Color("#8b7f70"), INK)
 			_fill_rect(img, 31, 31, 5, 2, ORANGE_HI)
-			_fill_rect_outlined(img, 18, 12, 12, 13, Color("#cfc7ba"), INK)
-			_fill_rect(img, 18, 11, 12, 4, INK)
+			_fill_rounded_head(img, 18, 11, 13, 14, Color("#cfc7ba"), Color("#a69d90"), INK)
+			_fill_rect(img, 19, 11, 11, 4, INK)
 			_fill_rect(img, 20, 17, 9, 2, Color("#2a2834"))
+			img.set_pixel(22, 17, Color("#dcd7cc"))
+			img.set_pixel(27, 17, Color("#dcd7cc"))
 		&"rival_rider":
-			# Street jacket + orange scarf + dark visor helmet
+			# Street jacket + orange scarf + dark rounded helmet with goggles
 			_fill_rect_outlined(img, 16, 26, 16, 18, Color("#33313d"), INK)
 			_fill_rect(img, 17, 25, 14, 4, ORANGE_MID)
-			_fill_rect_outlined(img, 16, 10, 16, 15, Color("#3c3a48"), INK)
-			_fill_rect(img, 18, 12, 12, 3, ORANGE_HI)
-			_fill_rect(img, 19, 17, 11, 5, Color("#18171f"))
+			_fill_rounded_head(img, 16, 9, 16, 16, Color("#444252"), Color("#2c2a36"), INK)
+			_fill_rect(img, 19, 12, 11, 3, ORANGE_HI)
+			_fill_rect(img, 20, 16, 11, 5, Color("#18171f"))
+			_fill_rect(img, 21, 19, 7, 4, Color("#bfb7aa"))
 		_:
-			# Hawker stall uncle: singlet, apron, shoulder towel
+			# Hawker stall uncle: singlet, apron, orange shoulder towel
 			_fill_rect_outlined(img, 16, 26, 16, 18, Color("#8d8880"), INK)
 			_fill_rect(img, 18, 30, 12, 12, Color("#d8d3c8"))
 			_fill_rect(img, 15, 25, 6, 10, ORANGE_HI)
-			_fill_rect_outlined(img, 18, 12, 13, 13, Color("#c7bdb0"), INK)
-			_fill_rect(img, 18, 11, 13, 4, Color("#76727a"))
+			_fill_rounded_head(img, 18, 11, 13, 14, Color("#c7bdb0"), Color("#9f9588"), INK)
+			_fill_rect(img, 19, 11, 11, 4, Color("#76727a"))
 
 	return img
 
@@ -336,42 +371,71 @@ func _draw_iso_box(
 
 
 func _draw_shophouse_details(img: Image, ox: int, bottom_y: int) -> void:
-	# Left-face upper louvered shuttered window & lower shopfront shutter
+	# Cornice trim along top edge (2:1)
+	_draw_2to1_segment(img, ox + 2, bottom_y - 59, 14, 1, Color("#8a5d4b"))
+	_draw_2to1_segment(img, ox + 32, bottom_y - 45, 14, -1, Color("#634135"))
+	# Upper louvered shuttered windows on left face (with warm interior slit)
+	for s in range(7):
+		var wx := ox + 7 + s * 2
+		var wy := bottom_y - 54 + s
+		_fill_rect(img, wx, wy, 2, 11, Color("#2a2832"))
+		if s >= 1 and s <= 5:
+			_fill_rect(img, wx, wy + 2, 2, 7, Color("#494452") if s % 2 == 0 else Color("#6e533d"))
+	# Five-foot-way awning ledge separating upper & ground floor
+	for s in range(15):
+		_fill_rect(img, ox + 1 + s * 2, bottom_y - 36 + s, 2, 4, Color("#8f563d"))
+		_fill_rect(img, ox + 1 + s * 2, bottom_y - 36 + s, 2, 1, Color("#b87556"))
+	# Ground-floor corrugated roll-up shutter
+	for s in range(9):
+		var sx := ox + 7 + s * 2
+		var sy := bottom_y - 26 + s
+		_fill_rect(img, sx, sy, 2, 13, Color("#3a3843") if s % 2 == 0 else Color("#2a2831"))
+	# Hanging orange neon shop signboard projecting on left face
+	_fill_rect_outlined(img, ox + 10, bottom_y - 42, 12, 6, ORANGE_MID, INK)
+	_fill_rect(img, ox + 12, bottom_y - 40, 8, 2, ORANGE_HI)
+	# Right-face shutter slats + side window
 	for s in range(6):
-		var wx := ox + 8 + s * 2
-		var wy := bottom_y - 50 + s
-		_fill_rect(img, wx, wy, 2, 10, Color("#3a3842"))
-		if s % 2 == 0:
-			_fill_rect(img, wx, wy + 2, 2, 6, Color("#565362"))
-	# Orange neon signboard on left face
-	for s in range(5):
-		_fill_rect(img, ox + 10 + s * 2, bottom_y - 31 + s, 2, 5, ORANGE_MID)
-	_fill_rect(img, ox + 12, bottom_y - 29, 6, 2, ORANGE_HI)
-	# Right-face shutter slats
-	for s in range(6):
-		var rx := ox + 40 + s * 2
-		var ry := bottom_y - 45 - s
-		_fill_rect(img, rx, ry, 2, 10, Color("#2b2932"))
+		var rx := ox + 38 + s * 2
+		var ry := bottom_y - 47 - s
+		_fill_rect(img, rx, ry, 2, 10, Color("#292730"))
+	for s in range(7):
+		_fill_rect(img, ox + 37 + s * 2, bottom_y - 22 - s, 2, 10, Color("#24222b"))
 
 
-func _draw_pillar_details(img: Image, ox: int, bottom_y: int) -> void:
-	# Concrete void-deck pillar: stepped base plinth + dark recessed notch + orange block number
-	for s in range(16):
-		_fill_rect(img, ox + s * 2, bottom_y - 20 + s, 2, 5, Color("#494745"))
-		_fill_rect(img, ox + 32 + s * 2, bottom_y - 5 - s, 2, 5, Color("#363433"))
-		_fill_rect(img, ox + s * 2, bottom_y - 48 + s, 2, 3, Color("#62605b"))
-		_fill_rect(img, ox + 32 + s * 2, bottom_y - 33 - s, 2, 3, Color("#464440"))
+func _draw_void_deck_pillar(img: Image, ox: int, bottom_y: int) -> void:
+	# Grounded contact shadow on floor diamond
+	_fill_ellipse(img, ox + 32, bottom_y - 16, 20, 10, SHADOW_CAST)
+	# Wide flared concrete plinth base
+	_draw_small_iso_box(
+		img, ox + 32, bottom_y - 6, 20, 8,
+		Color("#8d8a83"), Color("#6d6a64"), Color("#4b4945"), INK
+	)
+	# Slim architectural HDB void-deck column shaft rising from plinth
+	_draw_small_iso_box(
+		img, ox + 32, bottom_y - 13, 14, 36,
+		CONCRETE_TOP, CONCRETE_LEFT, CONCRETE_RIGHT, INK
+	)
+	# Dark grey painted dado band + orange HDB block number placard
+	for s in range(7):
+		_fill_rect(img, ox + 18 + s * 2, bottom_y - 22 + s, 2, 6, Color("#494745"))
+		_fill_rect(img, ox + 32 + s * 2, bottom_y - 16 - s, 2, 6, Color("#353332"))
 	for s in range(4):
-		_fill_rect(img, ox + 12 + s * 2, bottom_y - 36 + s, 2, 6, ORANGE_MID)
+		_fill_rect(img, ox + 21 + s * 2, bottom_y - 38 + s, 2, 6, ORANGE_MID)
+	_fill_rect(img, ox + 22, bottom_y - 36, 4, 2, Color("#ffe3b8"))
 
 
 func _draw_hawker_awning(img: Image, ox: int, bottom_y: int) -> void:
-	# Support poles + sloped corrugated awning with orange accent trim
+	# Support poles + corrugated awning with orange front trim & hanging glowing lantern
 	_fill_rect(img, ox + 4, bottom_y - 46, 2, 24, INK)
 	_fill_rect(img, ox + 58, bottom_y - 46, 2, 24, INK)
 	_draw_iso_box(
 		img, ox, bottom_y - 24, 6, Color("#d4cfc6"), ORANGE_MID, ORANGE_DARK, INK
 	)
+	# Striped awning bands & hanging orange hawker lantern sign
+	for s in range(4):
+		_draw_2to1_segment(img, ox + 10 + s * 10, bottom_y - 44 + s * 2, 4, 1, Color("#b6b0a6"))
+	_fill_rect_outlined(img, ox + 18, bottom_y - 28, 7, 8, ORANGE_HI, INK)
+	_fill_rect(img, ox + 20, bottom_y - 26, 3, 4, Color("#fff0c4"))
 
 
 func _draw_noodle_stall_details(img: Image, ox: int, bottom_y: int) -> void:
@@ -444,6 +508,65 @@ func _draw_crates_and_bollard(img: Image, ox: int, bottom_y: int) -> void:
 	_fill_rect_outlined(img, ox + 41, bottom_y - 36, 8, 20, Color("#494952"), INK)
 	_fill_rect(img, ox + 42, bottom_y - 34, 3, 16, Color("#63626e"))
 	_fill_rect(img, ox + 42, bottom_y - 33, 6, 4, ORANGE_MID)
+
+
+func _draw_bicycle_rack(img: Image, ox: int, bottom_y: int) -> void:
+	# Grounded contact shadow & concrete anchor kerb
+	_fill_ellipse(img, ox + 32, bottom_y - 13, 22, 9, SHADOW_CAST)
+	_draw_small_iso_box(
+		img, ox + 32, bottom_y - 6, 19, 3,
+		Color("#8d8a83"), Color("#6b6862"), Color("#4b4945"), INK
+	)
+	# Two brushed-steel U-hoop racks aligned on 2:1 axis
+	for hoop in range(2):
+		var hx := ox + 19 + hoop * 16
+		var hy := bottom_y - 15 - hoop * 4
+		_fill_rect_outlined(img, hx, hy - 14, 3, 14, Color("#9a9da8"), INK)
+		_fill_rect_outlined(img, hx + 8, hy - 11, 3, 13, Color("#757884"), INK)
+		_draw_2to1_segment(img, hx + 1, hy - 15, 4, 1, Color("#c2c5d0"))
+	# Parked bicycle leaning on the front hoop (clean wheels, frame, handlebar, orange basket)
+	_fill_ellipse(img, ox + 21, bottom_y - 16, 5, 6, INK)
+	_fill_ellipse(img, ox + 21, bottom_y - 16, 3, 4, Color("#6c6f7a"))
+	_fill_ellipse(img, ox + 21, bottom_y - 16, 1, 2, Color("#3a3c44"))
+	_fill_ellipse(img, ox + 41, bottom_y - 23, 5, 6, INK)
+	_fill_ellipse(img, ox + 41, bottom_y - 23, 3, 4, Color("#6c6f7a"))
+	_fill_ellipse(img, ox + 41, bottom_y - 23, 1, 2, Color("#3a3c44"))
+	# Frame diamond + handlebar + orange rear delivery basket
+	_draw_2to1_segment(img, ox + 21, bottom_y - 17, 9, -1, Color("#dcd7cc"))
+	_draw_2to1_segment(img, ox + 25, bottom_y - 25, 6, -1, Color("#a39e95"))
+	_fill_rect_outlined(img, ox + 25, bottom_y - 31, 5, 2, INK, INK)
+	_fill_rect_outlined(img, ox + 36, bottom_y - 31, 8, 6, ORANGE_MID, INK)
+	_fill_rect(img, ox + 37, bottom_y - 30, 6, 2, ORANGE_HI)
+
+
+func _fill_rounded_head(
+	img: Image, x: int, y: int, w: int, h: int, fill: Color, shade: Color, border: Color
+) -> void:
+	for py in range(h):
+		for px in range(w):
+			# Chamfer the 4 corners for a rounded silhouette instead of a flat box
+			var corner := (
+				(px == 0 and py <= 1)
+				or (px == 1 and py == 0)
+				or (px == w - 1 and py <= 1)
+				or (px == w - 2 and py == 0)
+				or (px == 0 and py >= h - 2)
+				or (px == w - 1 and py >= h - 2)
+			)
+			if corner:
+				continue
+			var on_edge := (
+				px == 0
+				or px == w - 1
+				or py == 0
+				or py == h - 1
+				or (px == 1 and py <= 1)
+				or (px == w - 2 and py <= 1)
+				or (px == 1 and py == h - 2)
+				or (px == w - 2 and py == h - 2)
+			)
+			var col := border if on_edge else (shade if px >= w * 2 / 3 else fill)
+			img.set_pixel(x + px, y + py, col)
 
 
 func _draw_small_iso_box(
