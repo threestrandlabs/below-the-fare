@@ -15,6 +15,50 @@ var _finishing_started: bool = false
 var _shake_tween: Tween
 var _deck_specs: Array[Dictionary] = []
 var _deck_counts: Dictionary = {}
+var _is_portrait: bool = false
+var _comic_style_landscape: StyleBox
+var _intent_style_landscape: StyleBox
+var _preview_style_landscape: StyleBox
+
+@onready var top_bar: PanelContainer = $MainVBox/TopBar
+@onready var top_margin: MarginContainer = $MainVBox/TopBar/TopMargin
+@onready var top_hbox: BoxContainer = $MainVBox/TopBar/TopMargin/TopHBox
+@onready var stats_flow: HFlowContainer = $MainVBox/TopBar/TopMargin/TopHBox/StatsFlow
+@onready var top_buttons_row: HBoxContainer = $MainVBox/TopBar/TopMargin/TopHBox/TopButtonsRow
+@onready var stage_margin: MarginContainer = $MainVBox/MiddleHBox/StageMargin
+@onready var stage_vbox: VBoxContainer = $MainVBox/MiddleHBox/StageMargin/StageVBox
+@onready var panels_hbox: HBoxContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox
+)
+@onready var ren_vbox: VBoxContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox
+)
+@onready var ren_status_row: HFlowContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox/RenStatusRow
+)
+@onready var opp_vbox: VBoxContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox
+)
+@onready var intent_hbox: HBoxContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/OppPanel/OppVBox/IntentBanner/IntentHBox
+)
+@onready var preview_panel: PanelContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel
+)
+@onready var preview_scroll: ScrollContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel/PreviewScroll
+)
+@onready var hand_scroll: ScrollContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/HandScroll
+)
+@onready var hand_scroll_vbox: VBoxContainer = (
+	$MainVBox/MiddleHBox/StageMargin/StageVBox/HandScroll/HandScrollVBox
+)
+@onready var right_panel: PanelContainer = $MainVBox/MiddleHBox/RightPanel
+@onready var right_vbox: VBoxContainer = $MainVBox/MiddleHBox/RightPanel/RightMargin/RightVBox
+@onready var bottom_bar: PanelContainer = $MainVBox/BottomBar
+@onready var bottom_margin: MarginContainer = $MainVBox/BottomBar/BottomMargin
+@onready var bottom_hbox: HBoxContainer = $MainVBox/BottomBar/BottomMargin/BottomHBox
 
 @onready var composure_label: Label = %ComposureLabel
 @onready var money_label: Label = %MoneyLabel
@@ -23,6 +67,7 @@ var _deck_counts: Dictionary = {}
 @onready var location_label: Label = %LocationLabel
 
 @onready var ren_panel: PanelContainer = %RenPanel
+@onready var ren_tag: Label = %RenTag
 @onready var ren_portrait: PortraitCanvas = %RenPortrait
 @onready var ren_composure_bar: ProgressBar = %RenComposureBar
 @onready var ren_composure_text: Label = %RenComposureText
@@ -50,7 +95,7 @@ var _deck_counts: Dictionary = {}
 @onready var notebook_btn: Button = %NotebookBtn
 @onready var bag_btn: Button = %BagBtn
 @onready var flee_btn: Button = %FleeBtn
-@onready var hand_container: HBoxContainer = %HandContainer
+@onready var hand_container: BoxContainer = %HandContainer
 @onready var undo_btn: Button = %UndoBtn
 @onready var end_turn_btn: Button = %EndTurnBtn
 
@@ -62,8 +107,13 @@ var _deck_counts: Dictionary = {}
 
 
 func _ready() -> void:
-	theme = NoirTheme.create_theme()
 	info_popup.visible = false
+	_comic_style_landscape = ren_panel.get_theme_stylebox("panel")
+	_intent_style_landscape = intent_banner.get_theme_stylebox("panel")
+	_preview_style_landscape = preview_panel.get_theme_stylebox("panel")
+
+	Responsive.layout_changed.connect(_on_layout_changed)
+	_apply_layout(Responsive.portrait)
 
 	_opponent = RunRules.scale_opponent_for_depth(
 		_load_opponent(GameState.active_opponent_id),
@@ -93,6 +143,274 @@ func _ready() -> void:
 
 	_refresh_ui()
 	_setup_opening()
+
+
+func open_debug_view(view_name: String) -> void:
+	match view_name:
+		"notebook", "info":
+			_on_notebook_pressed()
+		"bag":
+			_on_bag_pressed()
+
+
+func _on_layout_changed(is_portrait: bool) -> void:
+	_apply_layout(is_portrait)
+	_refresh_ui()
+
+
+func _apply_layout(is_portrait: bool) -> void:
+	_is_portrait = is_portrait
+	theme = NoirTheme.create_theme(is_portrait)
+	ren_portrait.portrait_crop = is_portrait
+	opp_portrait.portrait_crop = is_portrait
+
+	_apply_top_bar_layout(is_portrait)
+	_apply_stage_layout(is_portrait)
+	_apply_bottom_bar_layout(is_portrait)
+	_apply_info_popup_layout(is_portrait)
+
+
+func _apply_top_bar_layout(is_portrait: bool) -> void:
+	top_hbox.vertical = is_portrait
+	if is_portrait:
+		top_bar.custom_minimum_size = Vector2.ZERO
+		top_margin.add_theme_constant_override("margin_left", 6)
+		top_margin.add_theme_constant_override("margin_right", 6)
+		top_margin.add_theme_constant_override("margin_top", 4)
+		top_margin.add_theme_constant_override("margin_bottom", 4)
+		top_hbox.add_theme_constant_override("separation", 6)
+		stats_flow.add_theme_constant_override("h_separation", 12)
+		stats_flow.add_theme_constant_override("v_separation", 2)
+		stats_flow.size_flags_vertical = Control.SIZE_FILL
+		for lbl in [composure_label, money_label, night_label, ap_top_label, location_label]:
+			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		location_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		top_buttons_row.visible = true
+		top_buttons_row.add_theme_constant_override("separation", 8)
+		top_buttons_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_reparent_in_order([notebook_btn, bag_btn, flee_btn], top_buttons_row, 0)
+		for btn in [notebook_btn, bag_btn, flee_btn]:
+			btn.custom_minimum_size = Vector2(120, 56)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+	else:
+		top_bar.custom_minimum_size = Vector2(0, 60)
+		top_margin.add_theme_constant_override("margin_left", 16)
+		top_margin.add_theme_constant_override("margin_right", 16)
+		top_margin.add_theme_constant_override("margin_top", 4)
+		top_margin.add_theme_constant_override("margin_bottom", 4)
+		top_hbox.add_theme_constant_override("separation", 16)
+		stats_flow.add_theme_constant_override("h_separation", 36)
+		stats_flow.add_theme_constant_override("v_separation", 4)
+		stats_flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for lbl in [composure_label, money_label, night_label, ap_top_label]:
+			lbl.add_theme_font_size_override("font_size", 24)
+		location_label.add_theme_font_size_override("font_size", 22)
+		location_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		top_buttons_row.visible = false
+		_reparent_in_order([notebook_btn, bag_btn, flee_btn], right_vbox, 0)
+		for btn in [notebook_btn, bag_btn, flee_btn]:
+			btn.custom_minimum_size = Vector2(0, 50)
+			btn.size_flags_horizontal = Control.SIZE_FILL
+			btn.remove_theme_font_size_override("font_size")
+
+
+func _apply_stage_layout(is_portrait: bool) -> void:
+	if is_portrait:
+		right_panel.visible = false
+		stage_margin.add_theme_constant_override("margin_left", 8)
+		stage_margin.add_theme_constant_override("margin_right", 8)
+		stage_margin.add_theme_constant_override("margin_top", 6)
+		stage_margin.add_theme_constant_override("margin_bottom", 6)
+		stage_vbox.add_theme_constant_override("separation", 6)
+		panels_hbox.add_theme_constant_override("separation", 8)
+		panels_hbox.size_flags_vertical = Control.SIZE_FILL
+		var compact_comic := _make_compact_style(_comic_style_landscape, 8, 6)
+		ren_panel.add_theme_stylebox_override("panel", compact_comic)
+		opp_panel.add_theme_stylebox_override("panel", compact_comic)
+		intent_banner.add_theme_stylebox_override(
+			"panel", _make_compact_style(_intent_style_landscape, 6, 4)
+		)
+		preview_panel.add_theme_stylebox_override(
+			"panel", _make_compact_style(_preview_style_landscape, 10, 6)
+		)
+		ren_vbox.add_theme_constant_override("separation", 4)
+		opp_vbox.add_theme_constant_override("separation", 4)
+		ren_status_row.add_theme_constant_override("h_separation", 10)
+		ren_status_row.add_theme_constant_override("v_separation", 2)
+		intent_hbox.add_theme_constant_override("separation", 6)
+		intent_icon.custom_minimum_size = Vector2(26, 26)
+		intent_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ren_portrait.custom_minimum_size = Vector2(0, 130)
+		opp_portrait.custom_minimum_size = Vector2(0, 130)
+		ren_composure_bar.custom_minimum_size = Vector2(0, 16)
+		opp_resolve_bar.custom_minimum_size = Vector2(0, 14)
+		opp_talk_bar.custom_minimum_size = Vector2(0, 14)
+		opp_desc_label.visible = false
+		for lbl in [
+			ren_tag, ren_composure_text, intent_label, opp_name_label,
+			opp_resolve_text, opp_talk_text, opp_status_label,
+			preview_title_label, preview_body_label, deck_summary_label,
+		]:
+			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for lbl in [ren_ap_label, ren_block_label]:
+			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+			lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		preview_panel.custom_minimum_size = Vector2(0, 108)
+		preview_scroll.custom_minimum_size = Vector2(0, 96)
+		hand_scroll.visible = true
+		hand_container.vertical = true
+		hand_container.add_theme_constant_override("separation", 8)
+		hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_reparent_in_order([hand_container, deck_summary_label], hand_scroll_vbox, 0)
+	else:
+		right_panel.visible = true
+		stage_margin.add_theme_constant_override("margin_left", 20)
+		stage_margin.add_theme_constant_override("margin_right", 20)
+		stage_margin.add_theme_constant_override("margin_top", 12)
+		stage_margin.add_theme_constant_override("margin_bottom", 10)
+		stage_vbox.add_theme_constant_override("separation", 12)
+		panels_hbox.add_theme_constant_override("separation", 18)
+		panels_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ren_panel.add_theme_stylebox_override("panel", _comic_style_landscape)
+		opp_panel.add_theme_stylebox_override("panel", _comic_style_landscape)
+		intent_banner.add_theme_stylebox_override("panel", _intent_style_landscape)
+		preview_panel.add_theme_stylebox_override("panel", _preview_style_landscape)
+		ren_vbox.add_theme_constant_override("separation", 8)
+		opp_vbox.add_theme_constant_override("separation", 8)
+		ren_status_row.add_theme_constant_override("h_separation", 24)
+		ren_status_row.add_theme_constant_override("v_separation", 4)
+		intent_hbox.add_theme_constant_override("separation", 10)
+		intent_icon.custom_minimum_size = Vector2(32, 32)
+		intent_label.size_flags_horizontal = Control.SIZE_FILL
+		intent_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		ren_portrait.custom_minimum_size = Vector2(260, 150)
+		opp_portrait.custom_minimum_size = Vector2(260, 140)
+		ren_composure_bar.custom_minimum_size = Vector2(0, 24)
+		opp_resolve_bar.custom_minimum_size = Vector2(0, 20)
+		opp_talk_bar.custom_minimum_size = Vector2(0, 20)
+		opp_desc_label.visible = true
+		ren_tag.add_theme_font_size_override("font_size", 20)
+		ren_tag.autowrap_mode = TextServer.AUTOWRAP_OFF
+		ren_composure_text.add_theme_font_size_override("font_size", 21)
+		ren_composure_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+		ren_ap_label.add_theme_font_size_override("font_size", 22)
+		ren_ap_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		ren_block_label.add_theme_font_size_override("font_size", 22)
+		ren_block_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		intent_label.add_theme_font_size_override("font_size", 22)
+		opp_name_label.add_theme_font_size_override("font_size", 22)
+		opp_name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		opp_resolve_text.add_theme_font_size_override("font_size", 19)
+		opp_resolve_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+		opp_talk_text.add_theme_font_size_override("font_size", 19)
+		opp_talk_text.autowrap_mode = TextServer.AUTOWRAP_OFF
+		opp_status_label.add_theme_font_size_override("font_size", 18)
+		opp_status_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		preview_title_label.add_theme_font_size_override("font_size", 20)
+		preview_title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		preview_body_label.add_theme_font_size_override("font_size", 20)
+		preview_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+		deck_summary_label.add_theme_font_size_override("font_size", 16)
+		deck_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+		preview_panel.custom_minimum_size = Vector2(0, 84)
+		preview_scroll.custom_minimum_size = Vector2(0, 64)
+		hand_scroll.visible = false
+		hand_container.vertical = false
+		hand_container.add_theme_constant_override("separation", 12)
+		hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_reparent_in_order([hand_container], bottom_hbox, 0)
+		_reparent_in_order([deck_summary_label], right_vbox, right_vbox.get_child_count())
+
+
+func _apply_bottom_bar_layout(is_portrait: bool) -> void:
+	if is_portrait:
+		bottom_bar.custom_minimum_size = Vector2.ZERO
+		bottom_margin.add_theme_constant_override("margin_left", 8)
+		bottom_margin.add_theme_constant_override("margin_right", 8)
+		bottom_margin.add_theme_constant_override("margin_top", 6)
+		bottom_margin.add_theme_constant_override("margin_bottom", 6)
+		bottom_hbox.add_theme_constant_override("separation", 10)
+		undo_btn.custom_minimum_size = Vector2(120, 56)
+		undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		undo_btn.size_flags_stretch_ratio = 1.0
+		undo_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
+		end_turn_btn.custom_minimum_size = Vector2(180, 56)
+		end_turn_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end_turn_btn.size_flags_stretch_ratio = 1.8
+		end_turn_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
+	else:
+		bottom_bar.custom_minimum_size = Vector2(0, 84)
+		bottom_margin.add_theme_constant_override("margin_left", 16)
+		bottom_margin.add_theme_constant_override("margin_right", 12)
+		bottom_margin.add_theme_constant_override("margin_top", 8)
+		bottom_margin.add_theme_constant_override("margin_bottom", 8)
+		bottom_hbox.add_theme_constant_override("separation", 14)
+		undo_btn.custom_minimum_size = Vector2(130, 52)
+		undo_btn.size_flags_horizontal = Control.SIZE_FILL
+		undo_btn.size_flags_stretch_ratio = 1.0
+		undo_btn.remove_theme_font_size_override("font_size")
+		end_turn_btn.custom_minimum_size = Vector2(210, 52)
+		end_turn_btn.size_flags_horizontal = Control.SIZE_FILL
+		end_turn_btn.size_flags_stretch_ratio = 1.0
+		end_turn_btn.remove_theme_font_size_override("font_size")
+
+
+func _apply_info_popup_layout(is_portrait: bool) -> void:
+	info_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if is_portrait:
+		info_popup.custom_minimum_size = Vector2.ZERO
+		info_popup.anchor_left = 0.0
+		info_popup.anchor_right = 1.0
+		info_popup.anchor_top = 0.14
+		info_popup.anchor_bottom = 0.86
+		info_popup.offset_left = 16.0
+		info_popup.offset_right = -16.0
+		info_popup.offset_top = 0.0
+		info_popup.offset_bottom = 0.0
+		info_popup.add_theme_stylebox_override("panel", NoirTheme.create_popup_box(16, 16))
+		info_title_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_TITLE_SIZE)
+		info_body_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		info_close_btn.custom_minimum_size = Vector2(160, 56)
+		info_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_close_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
+	else:
+		info_popup.custom_minimum_size = Vector2(460, 220)
+		info_popup.anchor_left = 0.5
+		info_popup.anchor_right = 0.5
+		info_popup.anchor_top = 0.5
+		info_popup.anchor_bottom = 0.5
+		info_popup.offset_left = -230.0
+		info_popup.offset_right = 230.0
+		info_popup.offset_top = -110.0
+		info_popup.offset_bottom = 110.0
+		info_popup.remove_theme_stylebox_override("panel")
+		info_title_label.add_theme_font_size_override("font_size", 24)
+		info_body_label.add_theme_font_size_override("font_size", 20)
+		info_close_btn.custom_minimum_size = Vector2.ZERO
+		info_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+		info_close_btn.remove_theme_font_size_override("font_size")
+
+
+func _make_compact_style(base: StyleBox, pad_x: int, pad_y: int) -> StyleBoxFlat:
+	var box := (base.duplicate() as StyleBoxFlat) if base is StyleBoxFlat else StyleBoxFlat.new()
+	box.content_margin_left = pad_x
+	box.content_margin_right = pad_x
+	box.content_margin_top = pad_y
+	box.content_margin_bottom = pad_y
+	return box
+
+
+func _reparent_in_order(nodes: Array[Control], target: Node, start_idx: int) -> void:
+	for i in range(nodes.size()):
+		var node := nodes[i]
+		if node.get_parent() != target:
+			node.reparent(target, false)
+		var idx := mini(start_idx + i, target.get_child_count() - 1)
+		target.move_child(node, idx)
 
 
 func _setup_opening() -> void:
@@ -135,13 +453,23 @@ func _refresh_ui() -> void:
 	money_label.text = "$%d" % GameState.money
 	night_label.text = "Night %d" % GameState.night
 	ap_top_label.text = "AP %d/%d" % [st.ap, st.max_ap]
-	location_label.text = "Encounter  •  %s" % _opponent.opponent_name
+	location_label.text = (
+		_opponent.opponent_name if _is_portrait
+		else "Encounter  •  %s" % _opponent.opponent_name
+	)
 	bag_btn.text = "Bag (%d)" % GameState.bag.size()
 
+	ren_tag.text = "REN" if _is_portrait else "REN  •  DELIVERY RIDER"
 	ren_composure_bar.max_value = st.ren_max_composure
 	ren_composure_bar.value = st.ren_composure
-	ren_composure_text.text = "Composure %d / %d" % [st.ren_composure, st.ren_max_composure]
-	ren_ap_label.text = "AP  %d / %d" % [st.ap, st.max_ap]
+	ren_composure_text.text = (
+		"Composure %d/%d" % [st.ren_composure, st.ren_max_composure] if _is_portrait
+		else "Composure %d / %d" % [st.ren_composure, st.ren_max_composure]
+	)
+	ren_ap_label.text = (
+		"AP %d/%d" % [st.ap, st.max_ap] if _is_portrait
+		else "AP  %d / %d" % [st.ap, st.max_ap]
+	)
 	ren_block_label.text = "Block +%d" % st.ren_block if st.ren_block > 0 else "Block 0"
 	ren_block_label.modulate = Color("#f59d56") if st.ren_block > 0 else Color("#9e9990")
 
@@ -160,7 +488,7 @@ func _refresh_ui() -> void:
 	var intent := rules.get_current_intent()
 	intent_icon.intent_kind = intent.kind
 	intent_icon.skipped = bool(intent.get("skipped", false))
-	intent_label.text = "NEXT: %s" % intent.label
+	intent_label.text = intent.label if _is_portrait else "NEXT: %s" % intent.label
 
 	opp_name_label.text = _opponent.opponent_name
 	opp_desc_label.text = _opponent.description
@@ -173,12 +501,11 @@ func _refresh_ui() -> void:
 
 	opp_resolve_bar.max_value = st.opp_max_resolve
 	opp_resolve_bar.value = st.opp_resolve
-	var guard_suffix := "  (Guard +%d)" % st.opp_guard if st.opp_guard > 0 else ""
-	opp_resolve_text.text = "Resolve %d / %d%s" % [st.opp_resolve, st.opp_max_resolve, guard_suffix]
+	opp_resolve_text.text = _base_resolve_text()
 
 	opp_talk_bar.max_value = st.opp_max_talk
 	opp_talk_bar.value = st.opp_talk
-	opp_talk_text.text = "Talk %d / %d" % [st.opp_talk, st.opp_max_talk]
+	opp_talk_text.text = _base_talk_text()
 
 	if st.opponent_distracted:
 		opp_status_label.text = "STATUS: DISTRACTED — Slip Away unlocked!"
@@ -241,7 +568,6 @@ func _rebuild_hand_buttons() -> void:
 		var copies := int(_deck_counts.get(card.id, 1))
 		var copy_word := "copy" if copies == 1 else "copies"
 		var btn := Button.new()
-		btn.text = "[%s %d]" % [card.card_name, card.ap_cost]
 		btn.tooltip_text = "%s (%d AP) — %d %s in deck (Draw %d / Discard %d)\n%s" % [
 			card.card_name,
 			card.ap_cost,
@@ -251,7 +577,20 @@ func _rebuild_hand_buttons() -> void:
 			st.discard_pile.size(),
 			card.description,
 		]
-		btn.custom_minimum_size = Vector2(144, 52)
+		if _is_portrait:
+			var prev := rules.preview_card(card, _opponent)
+			var outcome_line: String = prev.summary if prev.playable else prev.reason
+			btn.text = "%s (%d AP)  —  %s\n%s" % [
+				card.card_name, card.ap_cost, outcome_line, card.description
+			]
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.custom_minimum_size = Vector2(120, 68)
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		else:
+			btn.text = "[%s %d]" % [card.card_name, card.ap_cost]
+			btn.custom_minimum_size = Vector2(144, 52)
 		btn.focus_mode = Control.FOCUS_ALL
 		if not check.ok:
 			btn.modulate = Color(0.65, 0.63, 0.66, 0.85)
@@ -267,8 +606,14 @@ func _refresh_preview() -> void:
 	opp_resolve_text.modulate = Color.WHITE
 	opp_talk_text.modulate = Color.WHITE
 	if _hovered_card == null or not (_hovered_card in rules.state.hand):
-		preview_title_label.text = "HOVER OR FOCUS A CARD"
-		preview_body_label.text = rules.state.last_log
+		var st := rules.state
+		if _is_portrait:
+			preview_title_label.text = "TURN %d  •  DRAW %d / DISCARD %d" % [
+				st.turn_index + 1, st.draw_pile.size(), st.discard_pile.size()
+			]
+		else:
+			preview_title_label.text = "HOVER OR FOCUS A CARD"
+		preview_body_label.text = st.last_log
 		opp_resolve_text.text = _base_resolve_text()
 		opp_talk_text.text = _base_talk_text()
 		return
@@ -302,11 +647,16 @@ func _refresh_preview() -> void:
 
 func _base_resolve_text() -> String:
 	var st := rules.state
-	var guard_suffix := "  (Guard +%d)" % st.opp_guard if st.opp_guard > 0 else ""
-	return "Resolve %d / %d%s" % [st.opp_resolve, st.opp_max_resolve, guard_suffix]
+	var guard_suffix := " (Guard +%d)" % st.opp_guard if st.opp_guard > 0 else ""
+	if _is_portrait:
+		return "Resolve %d/%d%s" % [st.opp_resolve, st.opp_max_resolve, guard_suffix]
+	var land_guard := "  (Guard +%d)" % st.opp_guard if st.opp_guard > 0 else ""
+	return "Resolve %d / %d%s" % [st.opp_resolve, st.opp_max_resolve, land_guard]
 
 
 func _base_talk_text() -> String:
+	if _is_portrait:
+		return "Talk %d/%d" % [rules.state.opp_talk, rules.state.opp_max_talk]
 	return "Talk %d / %d" % [rules.state.opp_talk, rules.state.opp_max_talk]
 
 
@@ -448,6 +798,11 @@ func _on_bag_pressed() -> void:
 			var use_btn := Button.new()
 			use_btn.name = "BagUseBtn_%s" % String(item.id)
 			use_btn.text = "Use %s" % item.item_name
+			if _is_portrait:
+				use_btn.custom_minimum_size = Vector2(120, 56)
+				use_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				use_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				use_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
 			use_btn.pressed.connect(_on_use_bag_item.bind(item.id))
 			box.add_child(use_btn)
 			box.move_child(use_btn, insert_idx)

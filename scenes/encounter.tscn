@@ -100,47 +100,56 @@ theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 4
 
-[node name="TopHBox" type="HBoxContainer" parent="MainVBox/TopBar/TopMargin"]
+[node name="TopHBox" type="BoxContainer" parent="MainVBox/TopBar/TopMargin"]
 layout_mode = 2
-theme_override_constants/separation = 36
+theme_override_constants/separation = 16
 
-[node name="ComposureLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="StatsFlow" type="HFlowContainer" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/h_separation = 36
+theme_override_constants/v_separation = 4
+
+[node name="ComposureLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Composure 8/10"
 
-[node name="MoneyLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="MoneyLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 24
 text = "$42"
 
-[node name="NightLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="NightLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.784314, 0.768627, 0.737255, 1)
 theme_override_font_sizes/font_size = 24
 text = "Night 1"
 
-[node name="ApTopLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="ApTopLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 24
 text = "AP 3/3"
 
-[node name="TopSpacer" type="Control" parent="MainVBox/TopBar/TopMargin/TopHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-
 [node name="LocationLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_colors/font_color = Color(0.705882, 0.686275, 0.65098, 1)
 theme_override_font_sizes/font_size = 22
 text = "Encounter"
+
+[node name="TopButtonsRow" type="HBoxContainer" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="MiddleHBox" type="HBoxContainer" parent="MainVBox"]
 layout_mode = 2
@@ -176,6 +185,7 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="RenTag" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 20
@@ -205,9 +215,10 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 21
 text = "Composure 8 / 10"
 
-[node name="RenStatusRow" type="HBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
+[node name="RenStatusRow" type="HFlowContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 4
 
 [node name="RenApLabel" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PanelsHBox/RenPanel/RenVBox/RenStatusRow"]
 unique_name_in_owner = true
@@ -322,23 +333,41 @@ custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_preview")
 
-[node name="PreviewVBox" type="VBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel"]
+[node name="PreviewScroll" type="ScrollContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel"]
+custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="PreviewVBox" type="VBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel/PreviewScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="PreviewTitleLabel" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel/PreviewVBox"]
+[node name="PreviewTitleLabel" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel/PreviewScroll/PreviewVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 20
 text = "HOVER OR FOCUS A CARD"
 
-[node name="PreviewBodyLabel" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel/PreviewVBox"]
+[node name="PreviewBodyLabel" type="Label" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/PreviewPanel/PreviewScroll/PreviewVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Preview card outcomes before committing."
 autowrap_mode = 2
+
+[node name="HandScroll" type="ScrollContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="HandScrollVBox" type="VBoxContainer" parent="MainVBox/MiddleHBox/StageMargin/StageVBox/HandScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
 
 [node name="RightPanel" type="PanelContainer" parent="MainVBox/MiddleHBox"]
 custom_minimum_size = Vector2(248, 0)
@@ -410,7 +439,7 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="HandContainer" type="HBoxContainer" parent="MainVBox/BottomBar/BottomMargin/BottomHBox"]
+[node name="HandContainer" type="BoxContainer" parent="MainVBox/BottomBar/BottomMargin/BottomHBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -456,12 +485,17 @@ theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 24
 text = "Notebook"
 
-[node name="InfoBodyLabel" type="Label" parent="InfoPopup/InfoVBox"]
-unique_name_in_owner = true
+[node name="InfoScroll" type="ScrollContainer" parent="InfoPopup/InfoVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InfoBodyLabel" type="Label" parent="InfoPopup/InfoVBox/InfoScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
-autowrap_mode = 2
+autowrap_mode = 3
 
 [node name="InfoCloseBtn" type="Button" parent="InfoPopup/InfoVBox"]
 unique_name_in_owner = true

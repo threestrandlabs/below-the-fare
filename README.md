@@ -31,7 +31,8 @@ DISPLAY=:77 godot --path . --rendering-driver opengl3 -- --shot=/workspace/below
 Supported user args after `--`:
 
 - `--shot=<png_path>`: capture viewport PNG after `--frames` frames and quit
-- `--scene=<home|district|encounter>`: choose initial scene
+- `--scene=<menu|home|district|encounter>`: choose initial scene
+- `--open=<jobs|bag|notebook|info>`: open a Home mode/popup (`notebook` also works on `district` and `encounter`)
 - `--frames=<N>`: frames to wait before screenshot capture (default `10`)
 - `--seed=<N>`: override run RNG seed
 

@@ -36,34 +36,36 @@ theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 4
 
-[node name="TopHBox" type="HBoxContainer" parent="RootControl/MainVBox/TopBar/TopMargin"]
+[node name="TopHBox" type="BoxContainer" parent="RootControl/MainVBox/TopBar/TopMargin"]
 layout_mode = 2
 theme_override_constants/separation = 40
 
-[node name="ComposureLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="StatsFlow" type="HFlowContainer" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/h_separation = 40
+theme_override_constants/v_separation = 4
+
+[node name="ComposureLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Composure 8/10"
 
-[node name="MoneyLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="MoneyLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 24
 text = "$42"
 
-[node name="NightLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="NightLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.784314, 0.768627, 0.737255, 1)
 theme_override_font_sizes/font_size = 24
 text = "Night 1"
-
-[node name="TopSpacer" type="Control" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
 
 [node name="DistrictLabel" type="Label" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
 unique_name_in_owner = true
@@ -72,6 +74,12 @@ theme_override_colors/font_color = Color(0.705882, 0.686275, 0.65098, 1)
 theme_override_font_sizes/font_size = 22
 text = "Lorong Kabus"
 
+[node name="TopButtonsRow" type="HBoxContainer" parent="RootControl/MainVBox/TopBar/TopMargin/TopHBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
 [node name="MiddleHBox" type="HBoxContainer" parent="RootControl/MainVBox"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -79,56 +87,11 @@ mouse_filter = 2
 theme_override_constants/separation = 0
 
 [node name="MapViewportArea" type="Control" parent="RootControl/MainVBox/MiddleHBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 mouse_filter = 2
-
-[node name="InfoPopup" type="PanelContainer" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(460, 220)
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -230.0
-offset_top = -110.0
-offset_right = 230.0
-offset_bottom = 110.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="InfoVBox" type="VBoxContainer" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="InfoTitleLabel" type="Label" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
-theme_override_font_sizes/font_size = 24
-text = "Notebook"
-
-[node name="InfoBodyLabel" type="Label" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_font_sizes/font_size = 20
-autowrap_mode = 2
-
-[node name="PopupActionsBox" type="VBoxContainer" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="InfoCloseBtn" type="Button" parent="RootControl/MainVBox/MiddleHBox/MapViewportArea/InfoPopup/InfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 8
-text = "Close"
 
 [node name="RightPanel" type="PanelContainer" parent="RootControl/MainVBox/MiddleHBox"]
 custom_minimum_size = Vector2(248, 0)
@@ -193,7 +156,7 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 8
 
-[node name="BottomHBox" type="HBoxContainer" parent="RootControl/MainVBox/BottomBar/BottomMargin"]
+[node name="BottomHBox" type="BoxContainer" parent="RootControl/MainVBox/BottomBar/BottomMargin"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
@@ -205,11 +168,65 @@ theme_override_constants/separation = 12
 [node name="ExploreHintLabel" type="Label" parent="RootControl/MainVBox/BottomBar/BottomMargin/BottomHBox/ActionArea"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
 text = "Explore: Click a lit tile or press WASD / Arrows to step (1 step = 1 turn)."
+autowrap_mode = 3
 
 [node name="EndTurnBtn" type="Button" parent="RootControl/MainVBox/BottomBar/BottomMargin/BottomHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(224, 52)
 layout_mode = 2
 text = "End turn"
+
+[node name="InfoPopup" type="PanelContainer" parent="RootControl"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(520, 340)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -170.0
+offset_right = 260.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="InfoVBox" type="VBoxContainer" parent="RootControl/InfoPopup"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="InfoTitleLabel" type="Label" parent="RootControl/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
+theme_override_font_sizes/font_size = 24
+text = "Notebook"
+autowrap_mode = 3
+
+[node name="InfoScroll" type="ScrollContainer" parent="RootControl/InfoPopup/InfoVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InfoBodyLabel" type="Label" parent="RootControl/InfoPopup/InfoVBox/InfoScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 20
+autowrap_mode = 3
+
+[node name="PopupActionsBox" type="VBoxContainer" parent="RootControl/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InfoCloseBtn" type="Button" parent="RootControl/InfoPopup/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Close"

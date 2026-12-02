@@ -6,6 +6,8 @@ extends Control
 const ROOM_TEX := preload("res://assets/home/home_room.png")
 const ROOM_PAID_TEX := preload("res://assets/home/home_room_paid.png")
 const ROOM_SIZE := Vector2(1000.0, 804.0)
+## Trims the outer dark margins of the 1000x804 flat art in portrait so the room fills the width.
+const PORTRAIT_CROP_RECT := Rect2(78.0, 128.0, 844.0, 536.0)
 
 ## Window glass quad in room-texture pixels (top-left, top-right, bottom-left);
 ## must match home_art.window_glass().
@@ -21,6 +23,12 @@ var rent_paid: bool = false:
 	set(value):
 		if rent_paid != value:
 			rent_paid = value
+			queue_redraw()
+
+var portrait_crop: bool = false:
+	set(value):
+		if portrait_crop != value:
+			portrait_crop = value
 			queue_redraw()
 
 var _rain_phase: float = 0.0
@@ -43,11 +51,16 @@ func _draw() -> void:
 	var panel_rect := Rect2(Vector2.ZERO, size)
 	draw_rect(panel_rect, BACKDROP, true)
 
-	var scale_f := minf(size.x / ROOM_SIZE.x, size.y / ROOM_SIZE.y)
-	var draw_size := ROOM_SIZE * scale_f
+	var region := PORTRAIT_CROP_RECT if portrait_crop else Rect2(Vector2.ZERO, ROOM_SIZE)
+	var scale_f := (
+		maxf(size.x / region.size.x, size.y / region.size.y)
+		if portrait_crop
+		else minf(size.x / region.size.x, size.y / region.size.y)
+	)
+	var draw_size := region.size * scale_f
 	var origin := (size - draw_size) * 0.5
 	var tex: Texture2D = ROOM_PAID_TEX if rent_paid else ROOM_TEX
-	draw_texture_rect(tex, Rect2(origin, draw_size), false)
+	draw_texture_rect_region(tex, Rect2(origin, draw_size), region)
 
 	# Rain drops sliding down the window glass (between the painted streaks).
 	var across := GLASS_TR - GLASS_TL
@@ -58,8 +71,8 @@ func _draw() -> void:
 		var p := GLASS_TL + across * u + down * v
 		var tail := down * 0.06
 		draw_line(
-			origin + p * scale_f,
-			origin + (p - tail) * scale_f,
+			origin + (p - region.position) * scale_f,
+			origin + (p - tail - region.position) * scale_f,
 			Color(0.78, 0.84, 0.95, 0.42),
 			maxf(1.0, 2.2 * scale_f)
 		)

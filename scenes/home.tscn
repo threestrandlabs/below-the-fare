@@ -42,48 +42,55 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 18
 theme_override_constants/margin_bottom = 6
 
-[node name="TopHBox" type="HBoxContainer" parent="MainVBox/TopBar/TopMargin"]
+[node name="TopHBox" type="BoxContainer" parent="MainVBox/TopBar/TopMargin"]
 layout_mode = 2
-theme_override_constants/separation = 32
+theme_override_constants/separation = 16
 
-[node name="ComposureLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="StatsFlow" type="HFlowContainer" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/h_separation = 32
+theme_override_constants/v_separation = 4
+
+[node name="ComposureLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Composure 8/10"
 
-[node name="MoneyLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="MoneyLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 24
 text = "$42"
 
-[node name="NightLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="NightLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.784314, 0.768627, 0.737255, 1)
 theme_override_font_sizes/font_size = 24
 text = "Night 1"
 
-[node name="RentLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="RentLabel" type="Label" parent="MainVBox/TopBar/TopMargin/TopHBox/StatsFlow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 22
 text = "Rent: $35 Due"
 
-[node name="TopSpacer" type="Control" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="TopButtonsRow" type="HBoxContainer" parent="MainVBox/TopBar/TopMargin/TopHBox"]
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_constants/separation = 16
 
-[node name="NotebookBtn" type="Button" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="NotebookBtn" type="Button" parent="MainVBox/TopBar/TopMargin/TopHBox/TopButtonsRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 42)
 layout_mode = 2
 text = "Notebook"
 
-[node name="MenuBtn" type="Button" parent="MainVBox/TopBar/TopMargin/TopHBox"]
+[node name="MenuBtn" type="Button" parent="MainVBox/TopBar/TopMargin/TopHBox/TopButtonsRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(110, 42)
 layout_mode = 2
@@ -97,7 +104,7 @@ theme_override_constants/margin_top = 18
 theme_override_constants/margin_right = 22
 theme_override_constants/margin_bottom = 18
 
-[node name="BodyHBox" type="HBoxContainer" parent="MainVBox/BodyMargin"]
+[node name="BodyHBox" type="BoxContainer" parent="MainVBox/BodyMargin"]
 layout_mode = 2
 theme_override_constants/separation = 20
 
@@ -184,7 +191,12 @@ layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="OptionsVBox" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/OptionsScroll"]
+[node name="ScrollVBox" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/OptionsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="OptionsVBox" type="VBoxContainer" parent="MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/OptionsScroll/ScrollVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -218,12 +230,17 @@ theme_override_colors/font_color = Color(0.960784, 0.615686, 0.337255, 1)
 theme_override_font_sizes/font_size = 24
 text = "Notebook"
 
-[node name="InfoBodyLabel" type="Label" parent="InfoPopup/InfoVBox"]
-unique_name_in_owner = true
+[node name="InfoScroll" type="ScrollContainer" parent="InfoPopup/InfoVBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InfoBodyLabel" type="Label" parent="InfoPopup/InfoVBox/InfoScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
-autowrap_mode = 2
+autowrap_mode = 3
 
 [node name="InfoCloseBtn" type="Button" parent="InfoPopup/InfoVBox"]
 unique_name_in_owner = true

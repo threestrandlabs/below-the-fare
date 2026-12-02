@@ -7,6 +7,30 @@ var _mode: int = Mode.MAIN
 var _all_jobs: Array[JobData] = []
 var _all_items: Array[ItemData] = []
 var _pending_bag_ids: Array[StringName] = []
+var _is_portrait: bool = false
+
+@onready var top_bar: PanelContainer = $MainVBox/TopBar
+@onready var top_margin: MarginContainer = $MainVBox/TopBar/TopMargin
+@onready var top_hbox: BoxContainer = $MainVBox/TopBar/TopMargin/TopHBox
+@onready var stats_flow: HFlowContainer = $MainVBox/TopBar/TopMargin/TopHBox/StatsFlow
+@onready var top_buttons_row: HBoxContainer = $MainVBox/TopBar/TopMargin/TopHBox/TopButtonsRow
+@onready var body_margin: MarginContainer = $MainVBox/BodyMargin
+@onready var body_hbox: BoxContainer = $MainVBox/BodyMargin/BodyHBox
+@onready var left_room_col: VBoxContainer = $MainVBox/BodyMargin/BodyHBox/LeftRoomCol
+@onready var caption_panel: PanelContainer = $MainVBox/BodyMargin/BodyHBox/LeftRoomCol/CaptionPanel
+@onready var right_panel: PanelContainer = $MainVBox/BodyMargin/BodyHBox/RightPanel
+@onready var right_margin: MarginContainer = (
+	$MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin
+)
+@onready var right_vbox: VBoxContainer = (
+	$MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox
+)
+@onready var loadout_panel: PanelContainer = (
+	$MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/LoadoutPanel
+)
+@onready var scroll_vbox: VBoxContainer = (
+	$MainVBox/BodyMargin/BodyHBox/RightPanel/RightMargin/RightVBox/OptionsScroll/ScrollVBox
+)
 
 @onready var composure_label: Label = %ComposureLabel
 @onready var money_label: Label = %MoneyLabel
@@ -31,12 +55,14 @@ var _pending_bag_ids: Array[StringName] = []
 
 
 func _ready() -> void:
-	theme = NoirTheme.create_theme()
 	info_popup.visible = false
 	GameState.current_location = "home"
 
 	_all_jobs = RunRules.load_all_jobs()
 	_all_items = RunRules.load_all_items()
+
+	Responsive.layout_changed.connect(_on_layout_changed)
+	_apply_layout(Responsive.portrait)
 
 	GameState.composure_changed.connect(_sync_header)
 	GameState.money_changed.connect(_on_money_or_night_changed)
@@ -53,6 +79,193 @@ func _ready() -> void:
 	_sync_all()
 	_set_mode(Mode.MAIN)
 	_show_return_summary_if_any()
+
+
+func open_debug_view(view_name: String) -> void:
+	match view_name:
+		"jobs":
+			_set_mode(Mode.JOBS)
+		"bag":
+			_mode = Mode.BAG
+			_pending_bag_ids.clear()
+			_rebuild_options()
+		"notebook", "info":
+			_on_notebook_pressed()
+
+
+func _on_layout_changed(is_portrait: bool) -> void:
+	_apply_layout(is_portrait)
+	_rebuild_options()
+
+
+func _apply_layout(is_portrait: bool) -> void:
+	_is_portrait = is_portrait
+	theme = NoirTheme.create_theme(is_portrait)
+	room_canvas.portrait_crop = is_portrait
+
+	flat_caption_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	job_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bag_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mode_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mode_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	_apply_top_bar_layout(is_portrait)
+	_apply_body_layout(is_portrait)
+	_apply_info_popup_layout(is_portrait)
+	_sync_loadout_visibility()
+
+
+func _sync_loadout_visibility() -> void:
+	loadout_panel.visible = (not _is_portrait) or (_mode == Mode.MAIN)
+
+
+func _apply_top_bar_layout(is_portrait: bool) -> void:
+	top_hbox.vertical = is_portrait
+	if is_portrait:
+		top_bar.custom_minimum_size = Vector2(0, 0)
+		top_margin.add_theme_constant_override("margin_left", 6)
+		top_margin.add_theme_constant_override("margin_right", 6)
+		top_margin.add_theme_constant_override("margin_top", 4)
+		top_margin.add_theme_constant_override("margin_bottom", 4)
+		top_hbox.add_theme_constant_override("separation", 8)
+		stats_flow.add_theme_constant_override("h_separation", 14)
+		stats_flow.add_theme_constant_override("v_separation", 4)
+		stats_flow.size_flags_vertical = Control.SIZE_FILL
+		for lbl in [composure_label, money_label, night_label, rent_label]:
+			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		top_buttons_row.add_theme_constant_override("separation", 10)
+		top_buttons_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for btn in [notebook_btn, menu_btn]:
+			btn.custom_minimum_size = Vector2(120, 56)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
+	else:
+		top_bar.custom_minimum_size = Vector2(0, 60)
+		top_margin.add_theme_constant_override("margin_left", 18)
+		top_margin.add_theme_constant_override("margin_right", 18)
+		top_margin.add_theme_constant_override("margin_top", 6)
+		top_margin.add_theme_constant_override("margin_bottom", 6)
+		top_hbox.add_theme_constant_override("separation", 16)
+		stats_flow.add_theme_constant_override("h_separation", 32)
+		stats_flow.add_theme_constant_override("v_separation", 4)
+		stats_flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		composure_label.add_theme_font_size_override("font_size", 24)
+		money_label.add_theme_font_size_override("font_size", 24)
+		night_label.add_theme_font_size_override("font_size", 24)
+		rent_label.add_theme_font_size_override("font_size", 22)
+		top_buttons_row.add_theme_constant_override("separation", 16)
+		top_buttons_row.size_flags_horizontal = Control.SIZE_FILL
+		notebook_btn.custom_minimum_size = Vector2(140, 42)
+		notebook_btn.size_flags_horizontal = Control.SIZE_FILL
+		notebook_btn.remove_theme_font_size_override("font_size")
+		menu_btn.custom_minimum_size = Vector2(110, 42)
+		menu_btn.size_flags_horizontal = Control.SIZE_FILL
+		menu_btn.remove_theme_font_size_override("font_size")
+
+
+func _apply_body_layout(is_portrait: bool) -> void:
+	body_hbox.vertical = is_portrait
+	if is_portrait:
+		body_margin.add_theme_constant_override("margin_left", 8)
+		body_margin.add_theme_constant_override("margin_right", 8)
+		body_margin.add_theme_constant_override("margin_top", 8)
+		body_margin.add_theme_constant_override("margin_bottom", 8)
+		body_hbox.add_theme_constant_override("separation", 8)
+		left_room_col.size_flags_vertical = Control.SIZE_FILL
+		left_room_col.size_flags_stretch_ratio = 1.0
+		room_canvas.custom_minimum_size = Vector2(0, 260)
+		room_canvas.size_flags_vertical = Control.SIZE_FILL
+		right_panel.custom_minimum_size = Vector2(0, 0)
+		right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		right_margin.add_theme_constant_override("margin_left", 6)
+		right_margin.add_theme_constant_override("margin_right", 6)
+		right_margin.add_theme_constant_override("margin_top", 6)
+		right_margin.add_theme_constant_override("margin_bottom", 6)
+		caption_panel.custom_minimum_size = Vector2(0, 0)
+		flat_caption_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		job_summary_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		bag_summary_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		mode_title_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_TITLE_SIZE)
+		mode_hint_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		_reparent_in_order(
+			[loadout_panel, mode_title_label, mode_hint_label], scroll_vbox, 0
+		)
+		if caption_panel.get_parent() != body_hbox:
+			caption_panel.reparent(body_hbox, false)
+		body_hbox.move_child(caption_panel, body_hbox.get_child_count() - 1)
+	else:
+		body_margin.add_theme_constant_override("margin_left", 22)
+		body_margin.add_theme_constant_override("margin_right", 22)
+		body_margin.add_theme_constant_override("margin_top", 18)
+		body_margin.add_theme_constant_override("margin_bottom", 18)
+		body_hbox.add_theme_constant_override("separation", 20)
+		left_room_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		left_room_col.size_flags_stretch_ratio = 1.45
+		room_canvas.custom_minimum_size = Vector2(0, 0)
+		room_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		right_panel.custom_minimum_size = Vector2(500, 0)
+		right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		right_margin.add_theme_constant_override("margin_left", 18)
+		right_margin.add_theme_constant_override("margin_right", 18)
+		right_margin.add_theme_constant_override("margin_top", 16)
+		right_margin.add_theme_constant_override("margin_bottom", 16)
+		caption_panel.custom_minimum_size = Vector2(0, 56)
+		flat_caption_label.add_theme_font_size_override("font_size", 20)
+		job_summary_label.add_theme_font_size_override("font_size", 18)
+		bag_summary_label.add_theme_font_size_override("font_size", 17)
+		mode_title_label.add_theme_font_size_override("font_size", 24)
+		mode_hint_label.add_theme_font_size_override("font_size", 18)
+		_reparent_in_order(
+			[loadout_panel, mode_title_label, mode_hint_label], right_vbox, 0
+		)
+		if caption_panel.get_parent() != left_room_col:
+			caption_panel.reparent(left_room_col, false)
+		left_room_col.move_child(caption_panel, left_room_col.get_child_count() - 1)
+
+
+func _apply_info_popup_layout(is_portrait: bool) -> void:
+	if is_portrait:
+		info_popup.custom_minimum_size = Vector2(0, 0)
+		info_popup.anchor_left = 0.0
+		info_popup.anchor_right = 1.0
+		info_popup.anchor_top = 0.18
+		info_popup.anchor_bottom = 0.82
+		info_popup.offset_left = 16.0
+		info_popup.offset_right = -16.0
+		info_popup.offset_top = 0.0
+		info_popup.offset_bottom = 0.0
+		info_popup.add_theme_stylebox_override("panel", NoirTheme.create_popup_box(16, 16))
+		info_title_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_TITLE_SIZE)
+		info_body_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+		info_close_btn.custom_minimum_size = Vector2(160, 56)
+		info_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_close_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
+	else:
+		info_popup.custom_minimum_size = Vector2(560, 300)
+		info_popup.anchor_left = 0.5
+		info_popup.anchor_right = 0.5
+		info_popup.anchor_top = 0.5
+		info_popup.anchor_bottom = 0.5
+		info_popup.offset_left = -280.0
+		info_popup.offset_right = 280.0
+		info_popup.offset_top = -150.0
+		info_popup.offset_bottom = 150.0
+		info_popup.remove_theme_stylebox_override("panel")
+		info_title_label.add_theme_font_size_override("font_size", 24)
+		info_body_label.add_theme_font_size_override("font_size", 20)
+		info_close_btn.custom_minimum_size = Vector2(0, 0)
+		info_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+		info_close_btn.remove_theme_font_size_override("font_size")
+
+
+func _reparent_in_order(nodes: Array[Control], target: Node, start_idx: int) -> void:
+	for i in range(nodes.size()):
+		var node := nodes[i]
+		if node.get_parent() != target:
+			node.reparent(target, false)
+		target.move_child(node, start_idx + i)
 
 
 func _sync_all() -> void:
@@ -121,6 +334,7 @@ func _set_mode(next_mode: int) -> void:
 
 
 func _rebuild_options() -> void:
+	_sync_loadout_visibility()
 	for child in options_vbox.get_children():
 		child.queue_free()
 
@@ -229,10 +443,11 @@ func _add_option_button(title: String, subtitle: String, callback: Callable) -> 
 	var btn := Button.new()
 	btn.text = "%s\n%s" % [title, subtitle] if not subtitle.is_empty() else title
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.custom_minimum_size = Vector2(0, 62)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(120, 68) if _is_portrait else Vector2(0, 62)
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.add_theme_font_size_override("font_size", 18)
+	btn.add_theme_font_size_override("font_size", 20 if _is_portrait else 18)
 	btn.pressed.connect(func() -> void:
 		AudioManager.play_ui_click()
 		callback.call()

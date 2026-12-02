@@ -11,6 +11,8 @@ const BACKDROP := preload("res://assets/portraits/backdrop.png")
 ## y lands on the panel's focal line (56% down), matching the original layout.
 const DESIGN_SIZE := 220.0
 const DESIGN_FOCUS_Y := 123.0
+## Face and upper-bust crop inside the 600x600 portrait texture for compact mobile panels.
+const PORTRAIT_CROP_RECT := Rect2(50.0, 64.0, 500.0, 460.0)
 
 static var _cache: Dictionary = {}
 
@@ -23,6 +25,12 @@ static var _cache: Dictionary = {}
 	set(value):
 		expression = value
 		queue_redraw()
+
+var portrait_crop: bool = false:
+	set(value):
+		if portrait_crop != value:
+			portrait_crop = value
+			queue_redraw()
 
 
 func _ready() -> void:
@@ -48,10 +56,22 @@ func _draw() -> void:
 
 	var tex := _portrait_texture(character_id, expression)
 	if tex != null:
-		var side := minf(w, h)
-		var k := side / DESIGN_SIZE
-		var pos := Vector2(w * 0.5 - side * 0.5, h * 0.56 - DESIGN_FOCUS_Y * k)
-		draw_texture_rect(tex, Rect2(pos, Vector2(side, side)), false)
+		if portrait_crop:
+			var ts := tex.get_size()
+			var src := PORTRAIT_CROP_RECT.intersection(Rect2(Vector2.ZERO, ts))
+			if src.size.x > 0.0 and src.size.y > 0.0:
+				var scale_f := maxf(w / src.size.x, h / src.size.y)
+				var draw_size := src.size * scale_f
+				var origin := Vector2(
+					(w - draw_size.x) * 0.5,
+					minf(0.0, (h - draw_size.y) * 0.10)
+				)
+				draw_texture_rect_region(tex, Rect2(origin, draw_size), src)
+		else:
+			var side := minf(w, h)
+			var k := side / DESIGN_SIZE
+			var pos := Vector2(w * 0.5 - side * 0.5, h * 0.56 - DESIGN_FOCUS_Y * k)
+			draw_texture_rect(tex, Rect2(pos, Vector2(side, side)), false)
 
 	# Comic panel border
 	var sc := minf(w, h) / DESIGN_SIZE

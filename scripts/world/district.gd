@@ -21,6 +21,10 @@ const PROP_SOURCE_ID := 1
 const FLOOR_VARIANTS := 3
 ## World units per original 64x32 tile unit; art is drawn at 2x for crisp ink lines.
 const ART_SCALE := 2.0
+const TILE_WORLD_WIDTH := 128.0
+const PORTRAIT_TILES_ACROSS := 5.5
+const LANDSCAPE_CAMERA_ZOOM := Vector2(0.75, 0.75)
+const LANDSCAPE_CAMERA_OFFSET := Vector2(112.0, 16.0)
 
 const TILE_FLOOR_STREET := Vector2i(0, 0)
 const TILE_FLOOR_VOID_DECK := Vector2i(1, 0)
@@ -108,6 +112,7 @@ var _move_tween: Tween
 var _pop_tween: Tween
 var _opponent_tokens: Dictionary = {}
 var _clues: Array[Dictionary] = []
+var _is_portrait: bool = false
 
 @onready var floor_layer: TileMapLayer = $FloorLayer
 @onready var walls_layer: TileMapLayer = $WallsLayer
@@ -147,7 +152,12 @@ func _ready() -> void:
 	_refresh_fog_texture()
 
 	camera.position = ren_token.position
+	Responsive.layout_changed.connect(_on_layout_changed)
+	get_viewport().size_changed.connect(_apply_camera_framing)
+	hud.map_viewport_area.item_rect_changed.connect(_apply_camera_framing)
+	_apply_layout(Responsive.portrait)
 	camera.reset_smoothing()
+	call_deferred("_sync_initial_camera_framing")
 
 	path_overlay.draw.connect(_on_path_overlay_draw)
 	hud.end_turn_requested.connect(_on_hud_end_turn)
@@ -175,7 +185,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			_handle_click()
+			_handle_click(mb.position)
 			return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -286,9 +296,81 @@ func _place_ren_instant(cell: Vector2i) -> void:
 	ren_token.position = walls_layer.map_to_local(cell)
 
 
-func _update_hover(_screen_pos: Vector2) -> void:
-	var local_pos := floor_layer.get_local_mouse_position()
-	var cell := floor_layer.local_to_map(local_pos)
+func open_debug_view(view_name: String) -> void:
+	match view_name:
+		"notebook", "info":
+			hud.call("_on_notebook_pressed")
+		"bag":
+			hud.call("_on_bag_pressed")
+		"go_home":
+			hud.call("_on_go_home_pressed")
+		"exit":
+			hud.show_exit_choices(GameState.district_depth)
+
+
+func _on_layout_changed(is_portrait: bool) -> void:
+	_apply_layout(is_portrait)
+
+
+func _apply_layout(is_portrait: bool) -> void:
+	_is_portrait = is_portrait
+	_apply_camera_framing()
+
+
+func _sync_initial_camera_framing() -> void:
+	if not is_inside_tree():
+		return
+	_apply_camera_framing()
+	camera.reset_smoothing()
+
+
+func _apply_camera_framing() -> void:
+	if not is_inside_tree() or camera == null:
+		return
+	if not _is_portrait:
+		camera.zoom = LANDSCAPE_CAMERA_ZOOM
+		camera.offset = LANDSCAPE_CAMERA_OFFSET
+		camera.force_update_scroll()
+		return
+
+	var vp := get_viewport()
+	if vp == null:
+		return
+	var vp_size := vp.get_visible_rect().size
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		return
+
+	var map_rect: Rect2 = hud.get_map_viewport_rect()
+	var map_w := map_rect.size.x if map_rect.size.x > 0.0 else vp_size.x
+	var z := clampf(map_w / (PORTRAIT_TILES_ACROSS * TILE_WORLD_WIDTH), 0.35, 0.75)
+	camera.zoom = Vector2(z, z)
+	if map_rect.has_area():
+		camera.offset = (vp_size * 0.5 - map_rect.get_center()) / z
+	else:
+		camera.offset = Vector2.ZERO
+	camera.force_update_scroll()
+
+
+func screen_to_cell(screen_pos: Vector2) -> Vector2i:
+	var local_pos := floor_layer.get_global_transform_with_canvas().affine_inverse() * screen_pos
+	return floor_layer.local_to_map(local_pos)
+
+
+func _is_screen_pos_in_map(screen_pos: Vector2) -> bool:
+	var map_rect: Rect2 = hud.get_map_viewport_rect()
+	if map_rect.has_area():
+		return map_rect.has_point(screen_pos)
+	return true
+
+
+func _update_hover(screen_pos: Vector2) -> void:
+	if not _is_screen_pos_in_map(screen_pos):
+		if _hovered_cell != Vector2i(-1, -1) or not _preview_path.is_empty():
+			_hovered_cell = Vector2i(-1, -1)
+			_preview_path.clear()
+			path_overlay.queue_redraw()
+		return
+	var cell := screen_to_cell(screen_pos)
 	if cell == _hovered_cell:
 		return
 	_hovered_cell = cell
@@ -299,9 +381,10 @@ func _update_hover(_screen_pos: Vector2) -> void:
 	path_overlay.queue_redraw()
 
 
-func _handle_click() -> void:
-	var local_pos := floor_layer.get_local_mouse_position()
-	var target := floor_layer.local_to_map(local_pos)
+func _handle_click(screen_pos: Vector2) -> void:
+	if not _is_screen_pos_in_map(screen_pos):
+		return
+	var target := screen_to_cell(screen_pos)
 	if not navigator.is_walkable(target) or not fog.is_explored(target):
 		return
 	var path := navigator.find_path(ren_cell, target)
@@ -439,6 +522,8 @@ func set_paused_for_encounter(paused: bool) -> void:
 	if not paused:
 		camera.make_current()
 		hud.refresh_from_state()
+		_apply_layout(Responsive.portrait)
+		camera.reset_smoothing()
 	process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 
 

@@ -44,7 +44,7 @@ theme_override_constants/margin_bottom = 28
 layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="HeaderHBox" type="HBoxContainer" parent="Center/Card/Margin/VBox"]
+[node name="HeaderHBox" type="BoxContainer" parent="Center/Card/Margin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 22
 

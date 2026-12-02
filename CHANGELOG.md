@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-02
+
+### Added
+- **Mobile portrait layout**: new `Responsive` autoload switches the window content scale between portrait (450-unit-wide layout, so text is ~18 CSS px on a 412 px phone), desktop landscape (1600x900) and landscape phones (1280x720), and emits `layout_changed` for screens.
+- Portrait layouts for every screen: main menu, Home flat (plan, job list, pack-bag list, loadout summary), Notebook popup, dialogue box, district map HUD and the encounter screen. Top HUD wraps into a stats row plus full-width buttons of at least 56 units, the picture sits on top and fills the width, choices stack below in a scroll area, and cards show their full effect text without needing hover.
+- Home room art crops its dark margins in portrait so the flat fills the width; the district camera zooms in on Ren in portrait.
+- `NoirTheme.create_theme(portrait)` with larger portrait fonts.
+- Debug user arg `--open=jobs|bag|notebook|info` for screenshot checks, documented in the README.
+- Unit tests for the responsive classifier, district layout and encounter layout.
+
 ## [0.1.0-alpha.3] - 2026-12-02
 
 ### Fixed

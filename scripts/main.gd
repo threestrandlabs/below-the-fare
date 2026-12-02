@@ -43,6 +43,10 @@ func _ready() -> void:
 	var scene_key := String(args.get("scene", "menu")).to_lower()
 	_load_scene(scene_key)
 
+	var open_view := String(args.get("open", "")).to_lower()
+	if not open_view.is_empty():
+		_apply_open_view(scene_key, open_view)
+
 	if not shot_path.is_empty():
 		var frames := maxi(1, int(args.get("frames", "10")))
 		await _capture_and_quit(shot_path, frames)
@@ -70,6 +74,21 @@ func _load_scene(scene_key: String) -> void:
 
 func _on_scene_requested(scene_name: String) -> void:
 	_load_scene(scene_name.to_lower())
+
+
+func _apply_open_view(scene_key: String, open_view: String) -> void:
+	if _current_scene == null:
+		return
+	if _current_scene.has_method("open_debug_view"):
+		_current_scene.call("open_debug_view", open_view)
+		return
+	if open_view == "notebook":
+		if scene_key == "district":
+			var hud_node: Node = _current_scene.get("hud")
+			if hud_node != null and hud_node.has_method("_on_notebook_pressed"):
+				hud_node.call("_on_notebook_pressed")
+		elif _current_scene.has_method("_on_notebook_pressed"):
+			_current_scene.call("_on_notebook_pressed")
 
 
 func _on_encounter_requested(_opponent_id: StringName) -> void:
