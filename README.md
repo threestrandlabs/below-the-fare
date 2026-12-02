@@ -2,6 +2,11 @@
 
 A turn-based isometric exploration roguelite built with Godot 4.7 (GDScript).
 
+## Play online
+
+Every push to `main` builds the web export and deploys it to GitHub Pages
+(`.github/workflows/pages.yml`): https://threestrandlabs.github.io/below-the-fare/
+
 ## Requirements
 
 - Godot 4.7.2+ (`godot` on `PATH`)
