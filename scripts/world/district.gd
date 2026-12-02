@@ -17,6 +17,10 @@ const FOG_RADIUS := 5
 
 const FLOOR_SOURCE_ID := 0
 const PROP_SOURCE_ID := 1
+## Rows of hand-varied art per floor type in the floors atlas (see tools/inkart).
+const FLOOR_VARIANTS := 3
+## World units per original 64x32 tile unit; art is drawn at 2x for crisp ink lines.
+const ART_SCALE := 2.0
 
 const TILE_FLOOR_STREET := Vector2i(0, 0)
 const TILE_FLOOR_VOID_DECK := Vector2i(1, 0)
@@ -190,7 +194,7 @@ func _build_district_map(rows: PackedStringArray) -> void:
 		for x in range(MAP_WIDTH):
 			var cell := Vector2i(x, y)
 			var ch := row[x]
-			var floor_atlas := _char_to_floor_atlas(ch)
+			var floor_atlas := _char_to_floor_atlas(ch) + Vector2i(0, _floor_variant(cell))
 			floor_layer.set_cell(cell, FLOOR_SOURCE_ID, floor_atlas)
 
 			var prop_atlas := _char_to_prop_atlas(ch)
@@ -211,6 +215,12 @@ func _resolve_job_target_cell(targets: Dictionary) -> void:
 
 func _char_to_floor_atlas(ch: String) -> Vector2i:
 	return FLOOR_CHARS.get(ch, TILE_FLOOR_STREET)
+
+
+func _floor_variant(cell: Vector2i) -> int:
+	# Stable per-cell pick so the same district always looks the same.
+	var h := (cell.x * 73856093) ^ (cell.y * 19349663) ^ (GameState.district_depth * 83492791)
+	return absi(h) % FLOOR_VARIANTS
 
 
 func _char_to_prop_atlas(ch: String) -> Vector2i:
@@ -254,7 +264,7 @@ func _spawn_opponent_tokens(spawns: Array[Dictionary]) -> void:
 		holder.position = walls_layer.map_to_local(cell)
 
 		var sprite := Sprite2D.new()
-		sprite.position = Vector2(0, -18)
+		sprite.position = Vector2(0, -18) * ART_SCALE
 		sprite.texture = load(String(spawn["sprite"])) as Texture2D
 		holder.add_child(sprite)
 
@@ -481,10 +491,10 @@ func _on_path_overlay_draw() -> void:
 		if not (c_id in GameState.collected_clues) and fog.is_entity_visible(cell):
 			var p := floor_layer.map_to_local(cell)
 			var note_poly := PackedVector2Array([
-				p + Vector2(0, -6),
-				p + Vector2(10, 0),
-				p + Vector2(0, 6),
-				p + Vector2(-10, 0),
+				p + Vector2(0, -6) * ART_SCALE,
+				p + Vector2(10, 0) * ART_SCALE,
+				p + Vector2(0, 6) * ART_SCALE,
+				p + Vector2(-10, 0) * ART_SCALE,
 			])
 			path_overlay.draw_colored_polygon(note_poly, Color("#dcd7cc"))
 			path_overlay.draw_polyline(
@@ -492,7 +502,7 @@ func _on_path_overlay_draw() -> void:
 					note_poly[0], note_poly[1], note_poly[2], note_poly[3], note_poly[0]
 				]),
 				Color("#e8792b"),
-				2.0
+				2.0 * ART_SCALE
 			)
 
 	# Draw revealed job target marker once explored
@@ -504,46 +514,46 @@ func _on_path_overlay_draw() -> void:
 	):
 		var jt := floor_layer.map_to_local(job_target_cell)
 		var ring := PackedVector2Array([
-			jt + Vector2(0, -13),
-			jt + Vector2(26, 0),
-			jt + Vector2(0, 13),
-			jt + Vector2(-26, 0),
+			jt + Vector2(0, -13) * ART_SCALE,
+			jt + Vector2(26, 0) * ART_SCALE,
+			jt + Vector2(0, 13) * ART_SCALE,
+			jt + Vector2(-26, 0) * ART_SCALE,
 		])
 		path_overlay.draw_colored_polygon(ring, Color(0.91, 0.475, 0.169, 0.30))
 		path_overlay.draw_polyline(
 			PackedVector2Array([ring[0], ring[1], ring[2], ring[3], ring[0]]),
 			Color("#f59d56"),
-			2.5
+			2.5 * ART_SCALE
 		)
 		# Floating orange diamond pin
 		var pin := PackedVector2Array([
-			jt + Vector2(0, -34),
-			jt + Vector2(7, -25),
-			jt + Vector2(0, -16),
-			jt + Vector2(-7, -25),
+			jt + Vector2(0, -34) * ART_SCALE,
+			jt + Vector2(7, -25) * ART_SCALE,
+			jt + Vector2(0, -16) * ART_SCALE,
+			jt + Vector2(-7, -25) * ART_SCALE,
 		])
 		path_overlay.draw_colored_polygon(pin, Color("#e8792b"))
 		path_overlay.draw_polyline(
 			PackedVector2Array([pin[0], pin[1], pin[2], pin[3], pin[0]]),
 			Color("#16141a"),
-			2.0
+			2.0 * ART_SCALE
 		)
 
 	if not navigator.is_walkable(_hovered_cell) or not fog.is_explored(_hovered_cell):
 		return
 	var c := floor_layer.map_to_local(_hovered_cell)
 	var diamond := PackedVector2Array([
-		c + Vector2(0, -15),
-		c + Vector2(30, 0),
-		c + Vector2(0, 15),
-		c + Vector2(-30, 0),
+		c + Vector2(0, -15) * ART_SCALE,
+		c + Vector2(30, 0) * ART_SCALE,
+		c + Vector2(0, 15) * ART_SCALE,
+		c + Vector2(-30, 0) * ART_SCALE,
 	])
 	path_overlay.draw_colored_polygon(diamond, Color(0.91, 0.475, 0.169, 0.22))
 	var closed := PackedVector2Array([diamond[0], diamond[1], diamond[2], diamond[3], diamond[0]])
-	path_overlay.draw_polyline(closed, Color("#e8792b"), 2.0)
+	path_overlay.draw_polyline(closed, Color("#e8792b"), 2.0 * ART_SCALE)
 	for step_cell in _preview_path:
 		var pt := floor_layer.map_to_local(step_cell)
-		path_overlay.draw_circle(pt, 3.0, Color("#f59d56"))
+		path_overlay.draw_circle(pt, 3.0 * ART_SCALE, Color("#f59d56"))
 
 
 func _key_to_direction(keycode: int) -> Vector2i:

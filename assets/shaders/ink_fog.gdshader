@@ -47,9 +47,9 @@ void fragment() {
 	float gx = dot(rel, inv_x);
 	float gy = dot(rel, inv_y);
 
-	float wash = fbm(world_pos * 0.028);
-	float grain = value_noise(world_pos * 0.16);
-	vec2 warp = vec2(wash - 0.5, fbm(world_pos * 0.028 + vec2(7.3, 2.9)) - 0.5) * 0.55;
+	float wash = fbm(world_pos * 0.014);
+	float grain = value_noise(world_pos * 0.08);
+	vec2 warp = vec2(wash - 0.5, fbm(world_pos * 0.014 + vec2(7.3, 2.9)) - 0.5) * 0.55;
 	vec2 uv = (vec2(gx, gy) + vec2(0.5, 0.5) + warp) / grid_size;
 
 	float mask_val = 0.0;

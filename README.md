@@ -2,6 +2,11 @@
 
 A turn-based isometric exploration roguelite built with Godot 4.7 (GDScript).
 
+## Play online
+
+Every push to `main` builds the web export and deploys it to GitHub Pages
+(`.github/workflows/pages.yml`): https://threestrandlabs.github.io/below-the-fare/
+
 ## Requirements
 
 - Godot 4.7.2+ (`godot` on `PATH`)
@@ -52,6 +57,26 @@ Install the local pre-commit secret scan hook:
 ```bash
 git config core.hooksPath tools/hooks
 ```
+
+## Art
+
+All art is generated procedurally by an ink-and-wash brush engine in
+`tools/inkart/` (Python 3.10+, numpy, Pillow). It paints on a supersampled
+canvas with tapered brush strokes, granulated washes with pooled edges, pen
+hatching, dry brush and paper grain, then writes the PNGs (and
+`assets/tiles/surface_tileset.tres`) into `assets/`. Output is seeded, so
+rebuilding is deterministic.
+
+```bash
+python3 tools/inkart/build.py                # district, home and portraits
+python3 tools/inkart/build.py portraits      # or one group: district | home | portraits
+godot --headless --path . --import
+```
+
+- `district_art.py`: 128x64 floor tiles (3 variants per type) and props
+- `tokens.py`: map tokens for Ren and the opponents
+- `home_art.py`: Ren's flat (rent due / paid)
+- `portraits.py`: bust portraits, 3 expressions per character
 
 ## Exporting
 
