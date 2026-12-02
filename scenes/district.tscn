@@ -12,8 +12,8 @@ shader_parameter/grid_size = Vector2(24, 24)
 shader_parameter/inv_x = Vector2(0.015625, 0.03125)
 shader_parameter/inv_y = Vector2(-0.015625, 0.03125)
 shader_parameter/map_origin_offset = Vector2(0, 0)
-shader_parameter/unexplored_color = Color(0.067, 0.063, 0.082, 0.985)
-shader_parameter/explored_color = Color(0.11, 0.105, 0.135, 0.56)
+shader_parameter/unexplored_color = Color(0.067, 0.063, 0.082, 0.90)
+shader_parameter/explored_color = Color(0.15, 0.145, 0.18, 0.44)
 
 [node name="District" type="Node2D"]
 script = ExtResource("1_district")
@@ -55,8 +55,8 @@ offset_bottom = 3000.0
 mouse_filter = 2
 
 [node name="Camera2D" type="Camera2D" parent="."]
-offset = Vector2(62, 6)
-zoom = Vector2(1.85, 1.85)
+offset = Vector2(56, 8)
+zoom = Vector2(1.5, 1.5)
 position_smoothing_enabled = true
 position_smoothing_speed = 9.0
 

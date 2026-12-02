@@ -73,7 +73,7 @@ func test_district_map_has_valid_size_and_reachable_landmarks() -> void:
 		for x in range(DistrictScript.MAP_WIDTH):
 			var ch := row[x]
 			var cell := Vector2i(x, y)
-			if ch in ["#", "P", "H", "N", "L", "F", "C"]:
+			if ch in DistrictGenerator.BLOCKED_CHARS:
 				nav.set_blocked(cell, true)
 			elif ch == "S":
 				spawn = cell
@@ -87,3 +87,6 @@ func test_district_map_has_valid_size_and_reachable_landmarks() -> void:
 	assert_ne(exit_pos, Vector2i(-1, -1), "lift lobby exit exists")
 	assert_gt(nav.find_path(spawn, rest).size(), 0, "noodle stall is reachable")
 	assert_gt(nav.find_path(spawn, exit_pos).size(), 0, "lift lobby exit is reachable")
+	assert_true("B" in DistrictGenerator.BLOCKED_CHARS, "bicycle rack blocks movement")
+	assert_false(";" in DistrictGenerator.BLOCKED_CHARS, "drain grate stays walkable")
+	assert_true(DistrictScript.FOG_RADIUS >= 4, "district fog radius stays readable")

@@ -13,7 +13,7 @@ signal encounter_triggered(opponent_id: StringName)
 const MAP_WIDTH := 24
 const MAP_HEIGHT := 24
 const STEP_DURATION := 0.11
-const FOG_RADIUS := 4
+const FOG_RADIUS := 5
 
 const FLOOR_SOURCE_ID := 0
 const PROP_SOURCE_ID := 1
@@ -32,10 +32,12 @@ const TILE_PROP_NOODLE := Vector2i(3, 0)
 const TILE_PROP_LIFT := Vector2i(4, 0)
 const TILE_PROP_FERN := Vector2i(5, 0)
 const TILE_PROP_CRATES := Vector2i(6, 0)
+const TILE_PROP_BICYCLE := Vector2i(7, 0)
 
 const FLOOR_CHARS := {
 	",": TILE_FLOOR_VOID_DECK,
 	"P": TILE_FLOOR_VOID_DECK,
+	"B": TILE_FLOOR_VOID_DECK,
 	":": TILE_FLOOR_HAWKER,
 	"H": TILE_FLOOR_HAWKER,
 	"N": TILE_FLOOR_HAWKER,
@@ -53,6 +55,7 @@ const PROP_CHARS := {
 	"L": TILE_PROP_LIFT,
 	"F": TILE_PROP_FERN,
 	"C": TILE_PROP_CRATES,
+	"B": TILE_PROP_BICYCLE,
 }
 
 const DISTRICT_MAP: PackedStringArray = [
@@ -63,22 +66,22 @@ const DISTRICT_MAP: PackedStringArray = [
 	"###;####.#:::H::H::#.###",
 	"#;;;;;...::::::::::..C.#",
 	"#;F#;###.::::::::::::###",
-	"#;;;.C...::::N:::::..F.#",
+	"#;;;.C...H:::N:::::..F.#",
 	"###.####.###:R::###.####",
-	"#........:..::::..:....#",
-	"#.##.###....C..F...###.#",
+	"#.;.;....:..::::..:.;.;#",
+	"#.##.###..B.C..F..B###.#",
 	"#.##.,,,,,,..S...,,,,,##",
-	"#....,,P,,,......,,P,,.#",
-	"#.##.,,,,,,......,,,,,##",
+	"#;...,,P,,,......,,P,,;#",
+	"#.##.,,,,,,......,B,,,##",
 	"#;##.,,P,,,.,,P,,.,,,,.#",
 	"#;C..,,,,,,.,,,,,,F,,,.#",
-	"#;;;;,,,,P,,,,,,,,P,,,.#",
-	"####;,,,,,,......,,,,,##",
+	"#;;;;,,,,P,,B,,,,,P,,,.#",
+	"####;,,,,,,.;..;.,,,,,##",
 	"#;;;;;;....#.##.#......#",
 	"#;F#;;#.##.#.##.#.###.##",
 	"#;;;;;..##........#C..;#",
 	"#.##;#####.######.#.##;#",
-	"#....;;;;;........;;;;;#",
+	"#....;;;;;...B....;;;;;#",
 	"########################",
 ]
 
@@ -418,6 +421,15 @@ func _check_tile_interaction() -> void:
 	hud.set_status_hint(
 		"Turn %d  •  Click a lit tile or press WASD / Arrows to step." % GameState.turn_count
 	)
+
+
+func set_paused_for_encounter(paused: bool) -> void:
+	visible = not paused
+	hud.visible = not paused
+	camera.enabled = not paused
+	if not paused:
+		camera.make_current()
+	process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 
 
 func on_encounter_returned(opp_id: StringName, outcome: int) -> void:

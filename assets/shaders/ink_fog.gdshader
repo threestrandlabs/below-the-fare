@@ -5,8 +5,8 @@ uniform vec2 grid_size = vec2(24.0, 24.0);
 uniform vec2 inv_x = vec2(0.015625, 0.03125);
 uniform vec2 inv_y = vec2(-0.015625, 0.03125);
 uniform vec2 map_origin_offset = vec2(0.0, 0.0);
-uniform vec4 unexplored_color : source_color = vec4(0.067, 0.063, 0.082, 0.985);
-uniform vec4 explored_color : source_color = vec4(0.11, 0.105, 0.135, 0.56);
+uniform vec4 unexplored_color : source_color = vec4(0.067, 0.063, 0.082, 0.90);
+uniform vec4 explored_color : source_color = vec4(0.15, 0.145, 0.18, 0.44);
 
 varying vec2 world_pos;
 

@@ -2,6 +2,8 @@ class_name DistrictGenerator
 extends RefCounted
 ## Deterministic district layout, opponent placement, and clue generator per seed + depth.
 
+const BLOCKED_CHARS := ["#", "P", "H", "N", "L", "F", "C", "B"]
+
 const CLUE_POOL := [
 	{
 		"id": &"clue_b4_manifest",
@@ -108,7 +110,8 @@ static func generate(
 			var cur := rows[cell.y][cell.x]
 			if cur in [".", ",", ";", ":"]:
 				if rng.randf() < 0.35:
-					var prop_ch := "C" if rng.randf() < 0.5 else "F"
+					var roll := rng.randf()
+					var prop_ch := "C" if roll < 0.4 else ("F" if roll < 0.78 else "B")
 					rows[cell.y] = _replace_char(rows[cell.y], cell.x, prop_ch)
 
 	# Validate reachability; revert optional props if any landmark became blocked.
@@ -182,7 +185,7 @@ static func _build_nav(rows: PackedStringArray) -> GridNavigator:
 	var nav := GridNavigator.new(w, h)
 	for y in range(h):
 		for x in range(w):
-			if rows[y][x] in ["#", "P", "H", "N", "L", "F", "C"]:
+			if rows[y][x] in BLOCKED_CHARS:
 				nav.set_blocked(Vector2i(x, y), true)
 	return nav
 
