@@ -1,0 +1,24 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0-alpha.1] - 2026-12-02
+
+### Added
+- **Home Flat & Main Menu**:
+  - Procedural 2:1 isometric comic-noir flat (`HomeRoomCanvas`, `scenes/home.tscn`) with mattress, fridge with orange rent notice, table with coins, and rain/neon window.
+  - Flat preparation options (2–4 per decision): Pick a job, Pack bag (enforces exactly 3 items), Pay rent (story flag, never ends the game), and Head out.
+  - Main menu (`scenes/main_menu.tscn`) with Continue, New night, and Quit (hidden on web).
+- **Jobs, Items & Run Loop**:
+  - Three `JobData` `.tres` jobs (`late_delivery`, `hawker_bargain`, and Floor B4 teaser `wrong_floor`) and six `ItemData` `.tres` consumables (`kopi_flask`, `spare_poncho`, `umbrella`, `torch`, `bribe_snacks`, `old_phone`).
+  - Pure-logic `RunRules` and deterministic `DistrictGenerator` for per-seed/per-depth layout, clue, and opponent placement with depth scaling.
+  - District job target markers (revealed once fog clears), clue interactables logged into the persistent Notebook, and Exit choices ("Go deeper" or "Head home", plus HUD "Go home" always allowed).
+  - Persistent vs run state split: notebook clues, unlocked cards, flat upgrades, and money persist across nights; temporary buffs and unused consumables clear on return, and a cash cut applies only when Composure reaches zero.
+- **Save System & Audio**:
+  - Versioned `SaveManager` writing atomically to `user://save.json` (`.tmp` + `.bak` fallback), with v1-to-v2 schema migration, custom migration hooks, and autosaves at district entry and return home.
+  - Procedural `AudioManager` using `AudioStreamGenerator` with headless- and web-safe guards.
+- **Tests**:
+  - GUT unit tests (`test_run_loop.gd`, `test_save_manager.gd`, `test_data_resources.gd`) covering job payout, voluntary return keeping money, composure-zero cut, night increments, exact-3 bag validation, save/load round-trip, corrupt-save fallback, and version migration hooks.
