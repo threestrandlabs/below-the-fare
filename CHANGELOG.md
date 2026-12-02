@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-02
+
+### Fixed
+- Restored a valid Web export preset so GitHub Pages CI can export. Textures are imported uncompressed, which already works in phone browsers; turning on mobile VRAM compression without `import_etc2_astc` made the export fail validation.
+
 ## [0.1.0-alpha.2] - 2026-12-02
 
 ### Added
@@ -18,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Ren's flat is a pre-painted illustration (rent due / paid variants) with animated rain kept inside the window.
   - Encounter, dialogue and menu portraits are painted busts with a noir key light, hatched form shadows and orange rim light, in three expressions per character.
   - Textures now use linear filtering instead of nearest-neighbour.
-- Web export now also includes mobile VRAM texture compression (ETC2/ASTC) so textures load in phone browsers.
 
 ## [0.1.0-alpha.1] - 2026-12-02
 
