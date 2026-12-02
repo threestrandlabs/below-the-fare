@@ -117,7 +117,6 @@ var _clues: Array[Dictionary] = []
 
 func _ready() -> void:
 	GameState.current_location = "district"
-	GameState.ensure_starter_bag()
 	if GameState.current_job == null:
 		var jobs := RunRules.load_all_jobs()
 		if not jobs.is_empty():
@@ -269,7 +268,7 @@ func _refresh_opponent_tokens() -> void:
 		var node: Node2D = info["node"]
 		var cell: Vector2i = info["cell"]
 		var resolved := GameState.is_opponent_resolved(opp_id)
-		node.visible = (not resolved) and fog.is_visible(cell)
+		node.visible = (not resolved) and fog.is_entity_visible(cell)
 
 
 func _place_ren_instant(cell: Vector2i) -> void:
@@ -429,6 +428,7 @@ func set_paused_for_encounter(paused: bool) -> void:
 	camera.enabled = not paused
 	if not paused:
 		camera.make_current()
+		hud.refresh_from_state()
 	process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 
 
@@ -478,7 +478,7 @@ func _on_path_overlay_draw() -> void:
 	for clue in _clues:
 		var c_id: StringName = clue["id"]
 		var cell: Vector2i = clue["cell"]
-		if not (c_id in GameState.collected_clues) and fog.is_explored(cell):
+		if not (c_id in GameState.collected_clues) and fog.is_entity_visible(cell):
 			var p := floor_layer.map_to_local(cell)
 			var note_poly := PackedVector2Array([
 				p + Vector2(0, -6),
@@ -500,7 +500,7 @@ func _on_path_overlay_draw() -> void:
 		GameState.current_job != null
 		and not GameState.job_completed
 		and navigator.is_in_bounds(job_target_cell)
-		and fog.is_explored(job_target_cell)
+		and fog.is_entity_visible(job_target_cell)
 	):
 		var jt := floor_layer.map_to_local(job_target_cell)
 		var ring := PackedVector2Array([

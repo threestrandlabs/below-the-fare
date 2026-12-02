@@ -56,6 +56,11 @@ func is_unexplored(cell: Vector2i) -> bool:
 	return get_state(cell) == State.UNEXPLORED
 
 
+## Opponents, clues, and job markers are only shown on currently visible tiles.
+func is_entity_visible(cell: Vector2i) -> bool:
+	return is_visible(cell)
+
+
 func get_explored_count() -> int:
 	var count := 0
 	for state_val in _cells:

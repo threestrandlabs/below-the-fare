@@ -5,8 +5,8 @@ uniform vec2 grid_size = vec2(24.0, 24.0);
 uniform vec2 inv_x = vec2(0.015625, 0.03125);
 uniform vec2 inv_y = vec2(-0.015625, 0.03125);
 uniform vec2 map_origin_offset = vec2(0.0, 0.0);
-uniform vec4 unexplored_color : source_color = vec4(0.067, 0.063, 0.082, 0.90);
-uniform vec4 explored_color : source_color = vec4(0.15, 0.145, 0.18, 0.44);
+uniform vec4 unexplored_color : source_color = vec4(0.067, 0.063, 0.082, 1.0);
+uniform vec4 explored_color : source_color = vec4(0.16, 0.155, 0.19, 0.50);
 
 varying vec2 world_pos;
 
@@ -48,6 +48,7 @@ void fragment() {
 	float gy = dot(rel, inv_y);
 
 	float wash = fbm(world_pos * 0.028);
+	float grain = value_noise(world_pos * 0.16);
 	vec2 warp = vec2(wash - 0.5, fbm(world_pos * 0.028 + vec2(7.3, 2.9)) - 0.5) * 0.55;
 	vec2 uv = (vec2(gx, gy) + vec2(0.5, 0.5) + warp) / grid_size;
 
@@ -60,7 +61,7 @@ void fragment() {
 	float visible_factor = smoothstep(0.62, 0.92, mask_val);
 
 	vec4 col = mix(unexplored_color, explored_color, explored_factor);
-	col.rgb += (wash - 0.5) * 0.04;
+	col.rgb = max(vec3(0.0), col.rgb + (wash - 0.5) * 0.032 + (grain - 0.5) * 0.014);
 	col.a *= (1.0 - visible_factor);
 	COLOR = col;
 }

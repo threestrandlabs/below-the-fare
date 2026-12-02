@@ -12,8 +12,8 @@ shader_parameter/grid_size = Vector2(24, 24)
 shader_parameter/inv_x = Vector2(0.015625, 0.03125)
 shader_parameter/inv_y = Vector2(-0.015625, 0.03125)
 shader_parameter/map_origin_offset = Vector2(0, 0)
-shader_parameter/unexplored_color = Color(0.067, 0.063, 0.082, 0.90)
-shader_parameter/explored_color = Color(0.15, 0.145, 0.18, 0.44)
+shader_parameter/unexplored_color = Color(0.067, 0.063, 0.082, 1)
+shader_parameter/explored_color = Color(0.16, 0.155, 0.19, 0.5)
 
 [node name="District" type="Node2D"]
 script = ExtResource("1_district")

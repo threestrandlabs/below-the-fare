@@ -52,3 +52,22 @@ func test_mask_bytes_encoding() -> void:
 	assert_eq(bytes[0], 128, "explored tile encodes as 128")
 	assert_eq(bytes[15], 255, "visible tile encodes as 255")
 	assert_eq(bytes[2], 0, "unexplored tile encodes as 0")
+
+
+func test_entity_visibility_per_fog_state() -> void:
+	var fog := FogGrid.new(20, 20, 3)
+	var target := Vector2i(4, 4)
+	assert_false(fog.is_entity_visible(target), "unexplored tile hides entities")
+	assert_false(fog.is_entity_visible(Vector2i(-1, 0)), "out-of-bounds tile hides entities")
+
+	fog.reveal_around(Vector2i(4, 4))
+	assert_true(fog.is_visible(target), "tile becomes visible")
+	assert_true(fog.is_entity_visible(target), "visible tile shows entities")
+
+	fog.reveal_around(Vector2i(14, 14))
+	assert_true(fog.is_explored(target), "previous tile stays explored")
+	assert_false(fog.is_visible(target), "previous tile is no longer visible")
+	assert_false(
+		fog.is_entity_visible(target),
+		"explored-not-visible tile hides opponents, clues, and job markers"
+	)
