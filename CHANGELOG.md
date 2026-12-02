@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-02
+
+### Added
+- GitHub Pages deploy of the single-threaded Web export on every push to `main` (`.github/workflows/pages.yml`). Play it at https://threestrandlabs.github.io/below-the-fare/
+
 ### Changed
 - **Ink-and-wash art**: replaced the pixel-plotted GDScript art generator with a procedural brush engine (`tools/inkart/`, Python + numpy + Pillow) that paints supersampled tapered strokes, granulated washes with pooled edges, hatching, dry brush and paper grain.
   - District tiles are now 128x64 with three hand-varied variants per floor type; props and map tokens are redrawn as inked illustrations. The district camera and overlays were rescaled so the on-screen framing is unchanged.
   - Ren's flat is a pre-painted illustration (rent due / paid variants) with animated rain kept inside the window.
   - Encounter, dialogue and menu portraits are painted busts with a noir key light, hatched form shadows and orange rim light, in three expressions per character.
   - Textures now use linear filtering instead of nearest-neighbour.
+- Web export now also includes mobile VRAM texture compression (ETC2/ASTC) so textures load in phone browsers.
 
 ## [0.1.0-alpha.1] - 2026-12-02
 
