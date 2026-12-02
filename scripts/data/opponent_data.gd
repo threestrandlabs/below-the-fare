@@ -8,7 +8,13 @@ extends Resource
 @export var patience: int = 6
 @export var intent_pattern: PackedStringArray = PackedStringArray(["pressure:2", "guard:2"])
 @export var reward_money: int = 10
+@export var portrait_id: StringName = &""
 @export_multiline var description: String = ""
+@export_multiline var intro_line: String = ""
+@export_multiline var win_fight_line: String = ""
+@export_multiline var win_talk_line: String = ""
+@export_multiline var win_sneak_line: String = ""
+@export_multiline var lose_line: String = ""
 
 
 func get_intent_for_turn(turn_index: int) -> String:

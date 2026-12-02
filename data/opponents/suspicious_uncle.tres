@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="OpponentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/opponent_data.gd" id="1_opponent"]
+
+[resource]
+script = ExtResource("1_opponent")
+id = &"suspicious_uncle"
+opponent_name = "Uncle Lim, Stallkeeper"
+max_composure = 11
+patience = 7
+intent_pattern = PackedStringArray("scold:2", "haggle_back:2", "guard:3")
+reward_money = 12
+portrait_id = &"suspicious_uncle"
+description = "Squints past stacked styrofoam boxes. Doesn't trust riders in full-face helmets."
+intro_line = "Oi! Closing time already. Why are you poking behind the hawker shutters?"
+win_fight_line = "Aiyah, young people so fierce! Take your parcel and don't knock my crates!"
+win_talk_line = "Hmph. At least you speak properly. Go on, the lift lobby is behind block C."
+win_sneak_line = "Eh? Thought I heard footsteps by the drain..."
+lose_line = "Go home and wash your face, boy. Come back when you've got manners."

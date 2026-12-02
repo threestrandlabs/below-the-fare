@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"swing_helmet"
+card_name = "Swing Helmet"
+ap_cost = 2
+effect_type = &"fight"
+effect_amount = 5
+secondary_amount = 0
+tags = Array[StringName]([&"fight"])
+description = "Heavy swing with your riding helmet. Deals 5 Resolve damage."

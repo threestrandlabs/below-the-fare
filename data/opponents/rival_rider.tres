@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="OpponentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/opponent_data.gd" id="1_opponent"]
+
+[resource]
+script = ExtResource("1_opponent")
+id = &"rival_rider"
+opponent_name = "Zul, Night Rider"
+max_composure = 10
+patience = 7
+intent_pattern = PackedStringArray("charge:4", "pressure:2", "charge:3")
+reward_money = 14
+portrait_id = &"rival_rider"
+description = "Revs a battered scooter across the wet lane, eyeing your delivery bag."
+intro_line = "This alley's my shortcut tonight. Hand over the docket or take the long way."
+win_fight_line = "Tch, fine! Alley's yours. Watch the drain grate ahead."
+win_talk_line = "Same dispatch, huh? Fine—split the lane and keep your visor down."
+win_sneak_line = "Lost them in the steam... smart move."
+lose_line = "Too slow on the brakes, rookie. Better luck next shift."

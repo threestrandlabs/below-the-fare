@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="OpponentData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/opponent_data.gd" id="1_opponent"]
+
+[resource]
+script = ExtResource("1_opponent")
+id = &"debt_collector"
+opponent_name = "Keng, Ledger Collector"
+max_composure = 12
+patience = 8
+intent_pattern = PackedStringArray("threaten:3", "guard:2", "demand:4")
+reward_money = 16
+portrait_id = &"debt_collector"
+description = "Taps a metal clipboard under the void-deck lamp. Knows your flat number."
+intro_line = "Late again, rider. Put the parcel down and settle last week's tab."
+win_fight_line = "Easy—keep your helmet to yourself! Tell the landlord I'll call tomorrow."
+win_talk_line = "Alright, Friday noon. Don't make me climb to floor four again."
+win_sneak_line = "Hey—where did that bike kid go?!"
+lose_line = "Consider this a late fee. Go cool off before morning."

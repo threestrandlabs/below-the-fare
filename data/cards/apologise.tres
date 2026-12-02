@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"apologise"
+card_name = "Apologise"
+ap_cost = 1
+effect_type = &"talk"
+effect_amount = 2
+secondary_amount = 2
+tags = Array[StringName]([&"talk"])
+description = "Lower your shoulders. Gain +2 Talk and +2 Block."
