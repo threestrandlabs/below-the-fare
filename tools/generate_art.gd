@@ -31,6 +31,9 @@ func _initialize() -> void:
 	floors_img.save_png("res://assets/tiles/surface_floors.png")
 	props_img.save_png("res://assets/tiles/surface_props.png")
 	ren_img.save_png("res://assets/sprites/ren_token.png")
+	_build_opponent_token(&"debt_collector").save_png("res://assets/sprites/token_debt_collector.png")
+	_build_opponent_token(&"rival_rider").save_png("res://assets/sprites/token_rival_rider.png")
+	_build_opponent_token(&"suspicious_uncle").save_png("res://assets/sprites/token_suspicious_uncle.png")
 
 	var err := _save_tileset(floors_img, props_img)
 	print("Generated art & tileset: ", error_string(err))
@@ -152,6 +155,46 @@ func _build_ren_token() -> Image:
 	_fill_rect(img, 20, 11, 7, 3, ORANGE_MID)
 	_fill_rect(img, 22, 17, 10, 6, Color("#1c1b24"))
 	_fill_rect(img, 23, 18, 4, 2, Color("#6a7388"))
+
+	return img
+
+
+func _build_opponent_token(kind: StringName) -> Image:
+	var img := Image.create(48, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	_fill_ellipse(img, 24, 56, 13, 6, SHADOW_CAST)
+
+	# Boots / stance
+	_fill_rect_outlined(img, 17, 43, 6, 12, Color("#24222c"), INK)
+	_fill_rect_outlined(img, 25, 43, 6, 12, Color("#1b1922"), INK)
+	_fill_rect_outlined(img, 16, 52, 7, 4, Color("#4a4854"), INK)
+	_fill_rect_outlined(img, 25, 52, 7, 4, Color("#35333d"), INK)
+
+	match kind:
+		&"debt_collector":
+			# Trench coat + clipboard
+			_fill_rect_outlined(img, 15, 25, 18, 20, Color("#2e2c38"), INK)
+			_fill_rect(img, 21, 27, 5, 14, Color("#d8d3c8"))
+			_fill_rect(img, 22, 29, 3, 7, ORANGE_MID)
+			_fill_rect_outlined(img, 30, 30, 7, 10, Color("#8b7f70"), INK)
+			_fill_rect(img, 31, 31, 5, 2, ORANGE_HI)
+			_fill_rect_outlined(img, 18, 12, 12, 13, Color("#cfc7ba"), INK)
+			_fill_rect(img, 18, 11, 12, 4, INK)
+			_fill_rect(img, 20, 17, 9, 2, Color("#2a2834"))
+		&"rival_rider":
+			# Street jacket + orange scarf + dark visor helmet
+			_fill_rect_outlined(img, 16, 26, 16, 18, Color("#33313d"), INK)
+			_fill_rect(img, 17, 25, 14, 4, ORANGE_MID)
+			_fill_rect_outlined(img, 16, 10, 16, 15, Color("#3c3a48"), INK)
+			_fill_rect(img, 18, 12, 12, 3, ORANGE_HI)
+			_fill_rect(img, 19, 17, 11, 5, Color("#18171f"))
+		_:
+			# Hawker stall uncle: singlet, apron, shoulder towel
+			_fill_rect_outlined(img, 16, 26, 16, 18, Color("#8d8880"), INK)
+			_fill_rect(img, 18, 30, 12, 12, Color("#d8d3c8"))
+			_fill_rect(img, 15, 25, 6, 10, ORANGE_HI)
+			_fill_rect_outlined(img, 18, 12, 13, 13, Color("#c7bdb0"), INK)
+			_fill_rect(img, 18, 11, 13, 4, Color("#76727a"))
 
 	return img
 
