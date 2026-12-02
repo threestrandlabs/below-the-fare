@@ -29,3 +29,30 @@ func test_game_state_reset_and_composure_clamping() -> void:
 	assert_eq(GameState.composure, GameState.max_composure, "composure clamps to max")
 	GameState.change_composure(-20)
 	assert_eq(GameState.composure, 0, "composure clamps to 0")
+
+
+func test_all_card_and_opponent_tres_load() -> void:
+	var card_paths := [
+		"res://data/cards/haggle.tres",
+		"res://data/cards/dodge.tres",
+		"res://data/cards/distract.tres",
+		"res://data/cards/swing_helmet.tres",
+		"res://data/cards/apologise.tres",
+		"res://data/cards/slip_away.tres",
+	]
+	for path in card_paths:
+		var card := load(path) as CardData
+		assert_not_null(card, "card loads: %s" % path)
+		assert_false(card.card_name.is_empty(), "card has name: %s" % path)
+
+	var opp_paths := [
+		"res://data/opponents/debt_collector.tres",
+		"res://data/opponents/rival_rider.tres",
+		"res://data/opponents/suspicious_uncle.tres",
+	]
+	for path in opp_paths:
+		var opp := load(path) as OpponentData
+		assert_not_null(opp, "opponent loads: %s" % path)
+		assert_gt(opp.max_composure, 0, "opponent has resolve: %s" % path)
+		assert_gt(opp.patience, 0, "opponent has patience: %s" % path)
+		assert_false(opp.intent_pattern.is_empty(), "opponent has intents: %s" % path)
