@@ -416,8 +416,8 @@ func _test_play_and_undo(enc: Control) -> bool:
 		push_error("Autoplay: no playable card for Undo test")
 		return false
 
-	(buttons[play_idx] as Button).pressed.emit()
-	await _wait_frames(4)
+	_select_and_play(enc, buttons[play_idx] as Button)
+	await _wait_encounter_idle(enc)
 	if rules.state.ap == int(before["ap"]):
 		push_error("Autoplay: playing card did not change AP")
 		return false
@@ -427,7 +427,7 @@ func _test_play_and_undo(enc: Control) -> bool:
 		push_error("Autoplay: Undo button unexpectedly disabled")
 		return false
 	undo_btn.pressed.emit()
-	await _wait_frames(4)
+	await _wait_encounter_idle(enc)
 
 	var after := rules.state.to_snapshot()
 	if after["ap"] != before["ap"] or after["opp_talk"] != before["opp_talk"] \
@@ -455,14 +455,15 @@ func _win_encounter(enc: Control, style: StringName) -> bool:
 			var buttons: Array = enc.get("_card_buttons")
 			if idx >= buttons.size():
 				break
-			(buttons[idx] as Button).pressed.emit()
-			await _wait_frames(3)
+			_select_and_play(enc, buttons[idx] as Button)
+			await _wait_encounter_idle(enc)
 		if rules.state.is_finished():
 			break
 		var end_btn := enc.get("end_turn_btn") as Button
 		end_btn.pressed.emit()
-		await _wait_frames(4)
+		await _wait_encounter_idle(enc)
 
+	await _wait_encounter_idle(enc)
 	if style == &"talk":
 		return rules.state.outcome == EncounterState.Outcome.WON_TALK
 	return rules.state.outcome == EncounterState.Outcome.WON_FIGHT
@@ -479,7 +480,7 @@ func _try_use_kopi_in_encounter(enc: Control) -> void:
 	var kopi_btn := box.get_node_or_null("BagUseBtn_kopi_flask") as Button if box else null
 	if kopi_btn != null:
 		kopi_btn.pressed.emit()
-		await _wait_frames(3)
+		await _wait_encounter_idle(enc)
 	elif popup.visible:
 		var close_btn := enc.get("info_close_btn") as Button
 		close_btn.pressed.emit()
@@ -545,6 +546,31 @@ func _dir_to_keycode(dir: Vector2i) -> Key:
 			return KEY_D
 		_:
 			return KEY_NONE
+
+
+## Portrait (touch) hands select on the first tap and play on the second.
+func _select_and_play(enc: Control, btn: Button) -> void:
+	btn.pressed.emit()
+	if bool(enc.get("_is_portrait")):
+		var idx: int = (enc.get("_card_buttons") as Array).find(btn)
+		var fresh: Array = enc.get("_card_buttons")
+		if idx < 0:
+			idx = int(enc.get("_selected_index"))
+		if idx >= 0 and idx < fresh.size():
+			(fresh[idx] as Button).pressed.emit()
+
+
+## Waits for card/enemy-turn animations, and for the closing line once a fight ends.
+func _wait_encounter_idle(enc: Control) -> void:
+	var dlg := enc.get("dialogue_box") as DialogueBox
+	for _i in range(900):
+		var busy := bool(enc.get("_busy"))
+		var finishing := bool(enc.get("_finishing_started"))
+		if not busy and not finishing:
+			return
+		if finishing and dlg != null and dlg.visible:
+			return
+		await _main.get_tree().process_frame
 
 
 func _wait_frames(count: int) -> void:
