@@ -15,10 +15,6 @@ const ENEMY_WINDUP_TIME := 0.5
 const ENEMY_HIT_TIME := 1.0
 const DEAL_STAGGER := 0.09
 const FINISH_DELAY := 0.9
-const COLOR_DAMAGE := Color("#ff6b4a")
-const COLOR_TALK := Color("#8fd3ff")
-const COLOR_BLOCK := Color("#f5c56b")
-const COLOR_MUTED := Color("#c9c3b8")
 
 var rules: EncounterRules = EncounterRules.new()
 var fx: EncounterFx
@@ -31,7 +27,10 @@ var _selected_index: int = -1
 var _busy: bool = false
 ## Hand buttons start hidden and are dealt in after the opening or an enemy turn.
 var _deal_hidden: bool = false
-var _hand_row: HBoxContainer
+var _hand_row: CardFan
+## Enlarged copy of the selected card, readable on phones; tap or swipe it up to play.
+var _inspect: InkCard
+var _inspect_catcher: Control
 var _end_turn_pulse: Tween
 var _end_turn_stuck: bool = false
 var _bar_tweens: Dictionary = {}
@@ -392,13 +391,13 @@ func _rebuild_hand_buttons() -> void:
 	var st := rules.state
 	if _selected_index >= st.hand.size():
 		_selected_index = -1
-	var parent: Container = _hand_row if _is_portrait else hand_container
+	var parent: Control = _hand_row if _is_portrait else hand_container
 	for i in range(st.hand.size()):
 		var card := st.hand[i]
 		var check := rules.can_play_card(card)
 		var copies := int(_deck_counts.get(card.id, 1))
 		var copy_word := "copy" if copies == 1 else "copies"
-		var btn: Button = HandCard.new() if _is_portrait else Button.new()
+		var btn: Button = InkCard.new() if _is_portrait else Button.new()
 		btn.tooltip_text = "%s (%d AP) — %d %s in deck (Draw %d / Discard %d)\n%s" % [
 			card.card_name,
 			card.ap_cost,
@@ -420,18 +419,23 @@ func _rebuild_hand_buttons() -> void:
 			btn.focus_entered.connect(_on_card_hovered.bind(card))
 			btn.mouse_exited.connect(_on_card_unhovered.bind(card))
 		btn.pressed.connect(_on_card_pressed.bind(i))
+		if btn is InkCard:
+			(btn as InkCard).swiped_up.connect(_on_card_swiped.bind(i))
 		if _deal_hidden:
 			btn.modulate.a = 0.0
 		parent.add_child(btn)
 		_card_buttons.append(btn)
+	if _is_portrait:
+		_hand_row.animate = not _fast()
+		_hand_row.select(_selected_index)
+		_hand_row.relayout(false)
+	_update_inspect()
 
 
 ## Touch card: everything needed to choose is printed on its face (no hover on phones).
 func _style_portrait_card(btn: Button, idx: int, card: CardData, check: Dictionary) -> void:
-	(btn as HandCard).setup(
-		card.card_name, card.ap_cost, card.effect_type, _card_effect_short(card),
-		not check.ok, _short_lock_reason(card), idx == _selected_index
-	)
+	(btn as InkCard).setup(card, _card_effect_short(card), not check.ok, _short_lock_reason(card))
+	(btn as InkCard).highlighted = idx == _selected_index
 
 
 func _card_effect_short(card: CardData) -> String:
@@ -583,11 +587,7 @@ func _on_card_pressed(idx: int) -> void:
 	if _is_portrait and _selected_index != idx:
 		# First tap only inspects: no accidental plays while scrolling or reading.
 		AudioManager.play_ui_click()
-		_selected_index = idx
-		for i in range(_card_buttons.size()):
-			if _card_buttons[i] is HandCard:
-				(_card_buttons[i] as HandCard).selected = i == idx
-		_refresh_preview()
+		_select_card(idx)
 		return
 	if not check.ok:
 		AudioManager.play_alert()
@@ -599,6 +599,72 @@ func _on_card_pressed(idx: int) -> void:
 	_play_card_sequence(idx)
 
 
+func _select_card(idx: int) -> void:
+	_selected_index = idx
+	if _hand_row != null and _is_portrait:
+		_hand_row.select(idx)
+	for i in range(_card_buttons.size()):
+		if _card_buttons[i] is InkCard:
+			(_card_buttons[i] as InkCard).highlighted = i == idx
+	_update_inspect()
+	_refresh_preview()
+
+
+func _on_card_swiped(idx: int) -> void:
+	if _busy or rules.state.is_finished() or idx >= rules.state.hand.size():
+		return
+	if rules.can_play_card(rules.state.hand[idx]).ok:
+		_play_card_sequence(idx)
+		return
+	_select_card(idx)
+	AudioManager.play_alert()
+	if idx < _card_buttons.size():
+		fx.shake(_card_buttons[idx], 6.0)
+
+
+## Shows the enlarged selected card above the hand (portrait only).
+func _update_inspect() -> void:
+	if _inspect == null:
+		return
+	var hand := rules.state.hand
+	var show := (
+		_is_portrait and not _busy and _selected_index >= 0 and _selected_index < hand.size()
+		and not rules.state.is_finished()
+	)
+	var was_visible := _inspect.visible
+	_inspect.visible = show
+	_inspect_catcher.visible = show
+	if not show:
+		return
+	var card := hand[_selected_index]
+	var check := rules.can_play_card(card)
+	_inspect.setup(card, _card_effect_short(card), not check.ok, _short_lock_reason(card))
+	_inspect.tag_text = "TAP OR SWIPE UP TO PLAY" if check.ok else ""
+	# Rise out of the hand: overlap the top of the fan slightly.
+	var fan_top := (
+		hand_scroll.get_global_rect().position.y - fx.get_global_rect().position.y + 24.0
+	)
+	var w := minf(236.0, fx.size.x * 0.56)
+	var h := w * CardFan.CARD_ASPECT
+	_inspect.size = Vector2(w, h)
+	_inspect.position = Vector2((fx.size.x - w) * 0.5, maxf(4.0, fan_top - h - 2.0))
+	_inspect.pivot_offset = Vector2(w * 0.5, h)
+	_inspect_catcher.position = Vector2.ZERO
+	_inspect_catcher.size = Vector2(fx.size.x, maxf(0.0, fan_top - 24.0))
+	if not was_visible and not _fast():
+		_inspect.scale = Vector2(0.6, 0.6)
+		_inspect.modulate.a = 0.0
+		var tw := _inspect.create_tween().set_parallel(true)
+		tw.tween_property(_inspect, "scale", Vector2.ONE, 0.2) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_inspect, "modulate:a", 1.0, 0.12)
+
+
+func _on_inspect_catcher_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and _selected_index >= 0:
+		_select_card(-1)
+
+
 func _play_card_sequence(idx: int) -> void:
 	var card := rules.state.hand[idx]
 	var prev := rules.preview_card(card, _opponent)
@@ -606,82 +672,33 @@ func _play_card_sequence(idx: int) -> void:
 	AudioManager.play_ui_click()
 	if idx < _card_buttons.size() and not _fast():
 		var btn := _card_buttons[idx]
-		btn.pivot_offset = btn.size * 0.5
 		var lift := create_tween().set_parallel(true)
-		lift.tween_property(btn, "scale", Vector2(1.1, 1.1), CARD_LIFT_TIME * 0.4) \
-			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		lift.tween_property(btn, "modulate", Color(1.5, 1.2, 0.9, 0.0), CARD_LIFT_TIME) \
-			.set_delay(CARD_LIFT_TIME * 0.3)
+		if btn is InkCard:
+			# The card flies at its target and burns away.
+			var target := ren_panel if card.effect_type in [&"block", &"sneak"] else opp_panel
+			var dest := target.get_global_rect().get_center() - btn.size * 0.5
+			btn.z_index = 30
+			lift.tween_property(btn, "global_position", dest, CARD_LIFT_TIME) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			lift.tween_property(btn, "rotation", 0.0, CARD_LIFT_TIME * 0.5)
+			lift.tween_property(btn, "scale", Vector2(1.25, 1.25), CARD_LIFT_TIME)
+			lift.tween_property(btn, "modulate", Color(1.6, 1.2, 0.8, 0.0), CARD_LIFT_TIME * 0.5) \
+				.set_delay(CARD_LIFT_TIME * 0.6)
+		else:
+			btn.pivot_offset = btn.size * 0.5
+			lift.tween_property(btn, "scale", Vector2(1.1, 1.1), CARD_LIFT_TIME * 0.4) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			lift.tween_property(btn, "modulate", Color(1.5, 1.2, 0.9, 0.0), CARD_LIFT_TIME) \
+				.set_delay(CARD_LIFT_TIME * 0.3)
 		await lift.finished
 	_selected_index = -1
 	_hovered_card = null
 	rules.play_card(card, _opponent)
-	_card_fx(card, prev)
+	EncounterBeats.card_played(self, card, prev)
 	await _pause(CARD_SETTLE_TIME)
 	if rules.state.is_finished():
 		return
 	_set_busy(false)
-
-
-func _card_fx(card: CardData, prev: Dictionary) -> void:
-	match card.effect_type:
-		&"fight":
-			if prev.resolve_delta != 0:
-				fx.float_text(opp_panel, "%d RESOLVE" % prev.resolve_delta, COLOR_DAMAGE)
-				fx.flash(opp_portrait, Color(1.8, 0.7, 0.6))
-				fx.shake(opp_panel, 12.0)
-				AudioManager.play_alert()
-			else:
-				fx.float_text(opp_panel, "GUARDED", COLOR_MUTED)
-				fx.shake(opp_panel, 5.0)
-		&"talk":
-			fx.float_text(opp_panel, "+%d TALK" % prev.talk_delta, COLOR_TALK)
-			fx.flash(opp_portrait, Color(0.8, 1.1, 1.5))
-			fx.bob(opp_panel)
-			if prev.block_delta > 0:
-				fx.float_text(ren_panel, "+%d BLOCK" % prev.block_delta, COLOR_BLOCK)
-		&"block":
-			fx.float_text(ren_panel, "+%d BLOCK" % prev.block_delta, COLOR_BLOCK)
-			fx.flash(ren_portrait, Color(1.4, 1.25, 0.8))
-			fx.bob(ren_panel)
-		&"distract":
-			fx.float_text(opp_panel, "DISTRACTED!", COLOR_BLOCK)
-			fx.pop(intent_banner)
-			fx.shake(opp_panel, 6.0)
-		&"sneak":
-			fx.float_text(ren_panel, "SLIPPING AWAY", COLOR_TALK)
-
-
-func _on_turn_ended_visuals(intent: Dictionary, before: Dictionary) -> void:
-	var st := rules.state
-	if bool(intent.get("skipped", false)):
-		fx.float_text(opp_panel, "SKIPS A MOVE", COLOR_MUTED)
-		return
-	var amount := int(intent.amount)
-	match intent.kind:
-		&"attack":
-			var blocked := mini(int(before.block), amount)
-			var loss := int(before.composure) - st.ren_composure
-			AudioManager.play_alert()
-			if blocked > 0:
-				fx.float_text(ren_panel, "BLOCKED %d" % blocked, COLOR_BLOCK, 1)
-			if loss > 0:
-				fx.float_text(ren_panel, "-%d COMPOSURE" % loss, COLOR_DAMAGE)
-				fx.flash(ren_portrait, Color(1.8, 0.6, 0.5))
-				fx.shake(ren_panel, 16.0)
-				fx.screen_flash(Color(0.9, 0.15, 0.1, 0.28))
-			else:
-				fx.float_text(ren_panel, "NO DAMAGE", COLOR_BLOCK)
-				fx.shake(ren_panel, 6.0)
-		&"guard":
-			fx.float_text(opp_panel, "+%d GUARD" % amount, COLOR_MUTED)
-			fx.pop(opp_panel)
-		&"haggle_back":
-			var lost_talk := int(before.talk) - st.opp_talk
-			fx.float_text(opp_panel, "-%d TALK" % lost_talk, COLOR_DAMAGE)
-			fx.shake(opp_panel, 6.0)
-		_:
-			fx.float_text(opp_panel, "WATCHING...", COLOR_MUTED)
 
 
 func _on_undo_pressed() -> void:
@@ -723,7 +740,7 @@ func _run_enemy_turn() -> void:
 		await _pause(0.12)
 	_deal_hidden = true
 	rules.end_turn()
-	_on_turn_ended_visuals(intent, before)
+	EncounterBeats.turn_ended(self, intent, before)
 	await _pause(ENEMY_HIT_TIME)
 	if rules.state.is_finished():
 		return
@@ -735,6 +752,7 @@ func _run_enemy_turn() -> void:
 func _set_busy(busy: bool) -> void:
 	_busy = busy
 	_refresh_action_buttons()
+	_update_inspect()
 	if not busy:
 		_refresh_preview()
 
@@ -753,7 +771,8 @@ func _deal_in() -> void:
 		return
 	for i in range(_card_buttons.size()):
 		var btn := _card_buttons[i]
-		btn.pivot_offset = btn.size * 0.5
+		if not btn is InkCard:
+			btn.pivot_offset = btn.size * 0.5
 		btn.scale = Vector2(0.82, 0.82)
 		btn.modulate.a = 0.0
 		var tw := create_tween().set_parallel(true)
@@ -942,11 +961,9 @@ func _set_bar(bar: ProgressBar, value: float) -> void:
 
 
 func _build_fx_nodes() -> void:
-	_hand_row = HBoxContainer.new()
-	_hand_row.name = "HandRow"
+	_hand_row = CardFan.new()
+	_hand_row.name = "HandFan"
 	_hand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_hand_row.add_theme_constant_override("separation", 6)
 	hand_container.add_child(_hand_row)
 
 	fx = EncounterFx.new()
@@ -954,6 +971,22 @@ func _build_fx_nodes() -> void:
 	fx.fast = GameState.debug_shot_mode
 	add_child(fx)
 	move_child(fx, info_popup.get_index())
+
+	# Tapping anywhere above the hand puts an inspected card back.
+	_inspect_catcher = Control.new()
+	_inspect_catcher.name = "InspectCatcher"
+	_inspect_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	_inspect_catcher.visible = false
+	_inspect_catcher.gui_input.connect(_on_inspect_catcher_input)
+	fx.add_child(_inspect_catcher)
+	_inspect = InkCard.new()
+	_inspect.name = "InspectCard"
+	_inspect.visible = false
+	_inspect.z_index = 40
+	_inspect.pressed.connect(func() -> void: _on_card_pressed(_selected_index))
+	_inspect.swiped_up.connect(func() -> void: _on_card_swiped(_selected_index))
+	fx.add_child(_inspect)
+	hand_scroll.item_rect_changed.connect(_update_inspect)
 
 	for bar in [ren_composure_bar, opp_resolve_bar, opp_talk_bar]:
 		bar.step = 0.01

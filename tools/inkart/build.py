@@ -3,7 +3,7 @@
 
 Usage (from the repo root):
     python3 tools/inkart/build.py            # everything
-    python3 tools/inkart/build.py district   # just one group: district|home|portraits
+    python3 tools/inkart/build.py district   # just one group: district|home|portraits|cards
 
 Requires Python 3.10+, numpy and Pillow. Output is deterministic (seeded).
 After regenerating, run `godot --headless --path . --import` to refresh imports.
@@ -95,7 +95,21 @@ def build_portraits() -> None:
     portraits.build_backdrop().save(_out("assets/portraits/backdrop.png"))
 
 
-GROUPS = {"district": build_district, "home": build_home, "portraits": build_portraits}
+def build_cards() -> None:
+    import cards
+
+    for kind in cards.TYPES:
+        cards.build_frame(kind).save(_out(f"assets/cards/frame_{kind}.png"))
+    for card_id, builder in cards.ART_BUILDERS.items():
+        builder().save(_out(f"assets/cards/art_{card_id}.png"))
+
+
+GROUPS = {
+    "district": build_district,
+    "home": build_home,
+    "portraits": build_portraits,
+    "cards": build_cards,
+}
 
 
 def main(argv: list[str]) -> int:

@@ -94,8 +94,8 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		for lbl in [enc.ren_ap_label, enc.ren_block_label]:
 			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
 			lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-		enc.preview_panel.custom_minimum_size = Vector2(0, 108)
-		enc.preview_scroll.custom_minimum_size = Vector2(0, 96)
+		enc.preview_panel.custom_minimum_size = Vector2(0, 84)
+		enc.preview_scroll.custom_minimum_size = Vector2(0, 72)
 		enc.hand_scroll.visible = true
 		enc.hand_container.vertical = true
 		enc.hand_container.add_theme_constant_override("separation", 8)
@@ -106,7 +106,9 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.deck_summary_label.visible = false
 		enc.hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		enc.hand_scroll.size_flags_vertical = Control.SIZE_FILL
-		enc.hand_scroll.custom_minimum_size = Vector2(0, 140)
+		var fan_h := CardFan.needed_height(434.0)
+		enc._hand_row.custom_minimum_size = Vector2(0, fan_h)
+		enc.hand_scroll.custom_minimum_size = Vector2(0, fan_h + 2.0)
 		enc.panels_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		for canvas in [enc.ren_portrait, enc.opp_portrait]:
 			canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
