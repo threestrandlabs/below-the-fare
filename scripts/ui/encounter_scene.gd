@@ -36,6 +36,8 @@ var _end_turn_stuck: bool = false
 var _bar_tweens: Dictionary = {}
 var _finishing_started: bool = false
 var _reward: CardRewardPick = null
+## Desktop: the hovered card is zoomed only for the mouse, not keyboard focus.
+var _zoom: bool = false
 var _deck_specs: Array[Dictionary] = []
 var _deck_counts: Dictionary = {}
 var _is_portrait: bool = false
@@ -396,44 +398,29 @@ func _rebuild_hand_buttons() -> void:
 	var st := rules.state
 	if _selected_index >= st.hand.size():
 		_selected_index = -1
-	var parent: Control = _hand_row if _is_portrait else hand_container
 	for i in range(st.hand.size()):
 		var card := st.hand[i]
 		var check := rules.can_play_card(card)
-		var copies := int(_deck_counts.get(card.id, 1))
-		var copy_word := "copy" if copies == 1 else "copies"
-		var btn: Button = InkCard.new() if _is_portrait else Button.new()
-		btn.tooltip_text = "%s (%d AP) — %d %s in deck (Draw %d / Discard %d)\n%s" % [
-			card.card_name,
-			card.ap_cost,
-			copies,
-			copy_word,
-			st.draw_pile.size(),
-			st.discard_pile.size(),
-			card.description,
-		]
-		if _is_portrait:
-			_style_portrait_card(btn, i, card, check)
-		else:
-			btn.text = "[%s %d]" % [card.card_name, card.ap_cost]
-			btn.custom_minimum_size = Vector2(144, 52)
+		var btn := InkCard.new()
+		_style_portrait_card(btn, i, card, check)
+		btn.tooltip_text = ""  # The hover zoom shows everything; no OS tooltip on top.
+		if not _is_portrait:
+			# Desktop: hover (or keyboard focus) lifts and zooms; click plays.
 			btn.focus_mode = Control.FOCUS_ALL
-			if not check.ok:
-				btn.modulate = Color(0.65, 0.63, 0.66, 0.85)
-			btn.mouse_entered.connect(_on_card_hovered.bind(card))
+			btn.mouse_entered.connect(_on_card_hovered.bind(card, true))
 			btn.focus_entered.connect(_on_card_hovered.bind(card))
 			btn.mouse_exited.connect(_on_card_unhovered.bind(card))
 		btn.pressed.connect(_on_card_pressed.bind(i))
-		if btn is InkCard:
-			(btn as InkCard).swiped_up.connect(_on_card_swiped.bind(i))
+		btn.swiped_up.connect(_on_card_swiped.bind(i))
 		if _deal_hidden:
 			btn.modulate.a = 0.0
-		parent.add_child(btn)
+		_hand_row.add_child(btn)
 		_card_buttons.append(btn)
-	if _is_portrait:
-		_hand_row.animate = not _fast()
-		_hand_row.select(_selected_index)
-		_hand_row.relayout(false)
+	_hand_row.animate = not _fast()
+	_hand_row.select(
+		_selected_index if _is_portrait else (_hand_index(_hovered_card) if _zoom else -1)
+	)
+	_hand_row.relayout(false)
 	_update_inspect()
 
 
@@ -548,15 +535,29 @@ func _base_talk_text() -> String:
 	return "Talk %d / %d" % [rules.state.opp_talk, rules.state.opp_max_talk]
 
 
-func _on_card_hovered(card: CardData) -> void:
+func _on_card_hovered(card: CardData, zoom: bool = false) -> void:
 	_hovered_card = card
+	_zoom = zoom
+	if not _is_portrait and not _busy:
+		_hand_row.select(_hand_index(card) if zoom else -1)
+		var focus_idx := _hand_index(card)
+		if focus_idx >= 0 and focus_idx < _card_buttons.size():
+			(_card_buttons[focus_idx] as InkCard).highlighted = true
+		_update_inspect()
 	_refresh_preview()
 
 
 func _on_card_unhovered(card: CardData) -> void:
 	if _hovered_card == card:
 		_hovered_card = null
+		if not _is_portrait:
+			_hand_row.select(-1)
+			_update_inspect()
 		_refresh_preview()
+
+
+func _hand_index(card: CardData) -> int:
+	return rules.state.hand.find(card) if card != null else -1
 
 
 func _on_card_pressed(idx: int) -> void:
@@ -607,29 +608,37 @@ func _update_inspect() -> void:
 	if _inspect == null:
 		return
 	var hand := rules.state.hand
-	var show := (
-		_is_portrait and not _busy and _selected_index >= 0 and _selected_index < hand.size()
-		and not rules.state.is_finished()
-	)
+	var idx := _selected_index if _is_portrait else (_hand_index(_hovered_card) if _zoom else -1)
+	var show := not _busy and idx >= 0 and idx < hand.size() and not rules.state.is_finished()
 	var was_visible := _inspect.visible
 	_inspect.visible = show
-	_inspect_catcher.visible = show
+	_inspect_catcher.visible = show and _is_portrait
+	_inspect.mouse_filter = Control.MOUSE_FILTER_STOP if _is_portrait else Control.MOUSE_FILTER_IGNORE
 	if not show:
 		return
-	var card := hand[_selected_index]
+	var card := hand[idx]
 	var check := rules.can_play_card(card)
 	_inspect.setup(
 		card, CardText.effect_short(rules, card), not check.ok, CardText.lock_reason(rules, card)
 	)
-	_inspect.tag_text = "TAP OR SWIPE UP TO PLAY" if check.ok else ""
+	_inspect.tag_text = "TAP OR SWIPE UP TO PLAY" if check.ok and _is_portrait else ""
 	# Rise out of the hand: overlap the top of the fan slightly.
 	var fan_top := (
-		hand_scroll.get_global_rect().position.y - fx.get_global_rect().position.y + 24.0
+		_hand_row.get_global_rect().position.y - fx.get_global_rect().position.y + 24.0
 	)
-	var w := minf(236.0, fx.size.x * 0.56)
+	var w := minf(236.0, fx.size.x * 0.56) if _is_portrait else 250.0
 	var h := w * CardFan.CARD_ASPECT
 	_inspect.size = Vector2(w, h)
 	_inspect.position = Vector2((fx.size.x - w) * 0.5, maxf(4.0, fan_top - h - 2.0))
+	if not _is_portrait and idx < _card_buttons.size():
+		# Zoom sits right above the hovered card on desktop.
+		var cr := _card_buttons[idx].get_global_rect()
+		var cx := cr.get_center().x - fx.get_global_rect().position.x
+		var top := cr.position.y - fx.get_global_rect().position.y
+		_inspect.position = Vector2(
+			clampf(cx - w * 0.5, 8.0, fx.size.x - w - 8.0),
+			clampf(top - h + 30.0, 4.0, fx.size.y - h - 4.0)
+		)
 	_inspect.pivot_offset = Vector2(w * 0.5, h)
 	_inspect_catcher.position = Vector2.ZERO
 	_inspect_catcher.size = Vector2(fx.size.x, maxf(0.0, fan_top - 24.0))
@@ -974,6 +983,7 @@ func _build_fx_nodes() -> void:
 	_inspect.swiped_up.connect(func() -> void: _on_card_swiped(_selected_index))
 	fx.add_child(_inspect)
 	hand_scroll.item_rect_changed.connect(_update_inspect)
+	_hand_row.item_rect_changed.connect(_update_inspect)
 	EnemyCardShow.attach_peek(self)
 
 	for bar in [ren_composure_bar, opp_resolve_bar, opp_talk_bar]:

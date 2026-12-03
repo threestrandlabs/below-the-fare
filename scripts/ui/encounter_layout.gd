@@ -3,6 +3,8 @@ extends RefCounted
 ## Portrait/landscape arrangement of the encounter scene's nodes (sizes, margins, fonts).
 ## Pure layout: no game state. `enc` is the encounter scene root.
 
+const DESKTOP_CARD_WIDTH := 150.0
+
 
 static func apply_top_bar_layout(enc: Variant, is_portrait: bool) -> void:
 	enc.top_hbox.vertical = is_portrait
@@ -110,6 +112,8 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.deck_summary_label.visible = false
 		enc.hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		enc.hand_scroll.size_flags_vertical = Control.SIZE_FILL
+		enc._hand_row.max_card_width = CardFan.MAX_CARD_WIDTH
+		enc.preview_panel.visible = true
 		var fan_h := CardFan.needed_height(434.0)
 		enc._hand_row.custom_minimum_size = Vector2(0, fan_h)
 		enc.hand_scroll.custom_minimum_size = Vector2(0, fan_h + 2.0)
@@ -140,8 +144,8 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.intent_label.clip_text = false
 		enc.intent_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		enc.intent_label.custom_minimum_size = Vector2.ZERO
-		enc.ren_portrait.custom_minimum_size = Vector2(260, 150)
-		enc.opp_portrait.custom_minimum_size = Vector2(260, 140)
+		enc.ren_portrait.custom_minimum_size = Vector2(260, 96)
+		enc.opp_portrait.custom_minimum_size = Vector2(260, 96)
 		enc.ren_composure_bar.custom_minimum_size = Vector2(0, 24)
 		enc.opp_resolve_bar.custom_minimum_size = Vector2(0, 20)
 		enc.opp_talk_bar.custom_minimum_size = Vector2(0, 20)
@@ -175,13 +179,22 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.hand_container.vertical = false
 		enc.hand_container.add_theme_constant_override("separation", 12)
 		enc.hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		enc._hand_row.visible = false
+		# Desktop hand: the same painted cards, larger, fanned across the bottom bar.
+		enc._hand_row.visible = true
+		enc._hand_row.max_card_width = DESKTOP_CARD_WIDTH
+		var vh: float = enc.get_viewport_rect().size.y
+		enc._hand_row.custom_minimum_size = Vector2(0, clampf(vh * 0.28, 150.0, 290.0))
+		# The hover zoom, opponent forecasts and the log panel carry the preview's info.
+		enc.preview_panel.visible = false
 		enc.deck_summary_label.visible = true
+		# The deck list grows with rewards: let it clip instead of pushing the hand off-screen.
+		enc.deck_summary_label.clip_text = true
+		enc.deck_summary_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		enc.hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 		enc.hand_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		enc.hand_scroll.custom_minimum_size = Vector2.ZERO
 		for canvas in [enc.ren_portrait, enc.opp_portrait]:
-			canvas.size_flags_vertical = Control.SIZE_FILL
+			canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		reparent_in_order([enc.hand_container], enc.bottom_hbox, 0)
 		reparent_in_order([enc.deck_summary_label], enc.right_vbox, enc.right_vbox.get_child_count())
 
