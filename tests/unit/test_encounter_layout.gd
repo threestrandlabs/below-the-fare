@@ -184,3 +184,24 @@ func test_portrait_first_tap_selects_second_tap_plays() -> void:
 	enc.call("_on_card_pressed", idx)
 	await get_tree().process_frame
 	assert_lt(rules.state.ap, ap_before, "Second tap plays the card")
+
+
+func test_card_reward_pick_fills_its_layer() -> void:
+	var host := Control.new()
+	host.size = Vector2(450, 974)
+	add_child_autofree(host)
+	var pick := CardRewardPick.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var owned: Array[StringName] = []
+	pick.choices = EncounterRules.reward_choices(owned, rng)
+	host.add_child(pick)
+	await get_tree().process_frame
+	assert_eq(pick.size, host.size, "Reward overlay covers the whole screen")
+	for child in pick.get_children():
+		if child is InkCard:
+			assert_gt((child as InkCard).size.x, 60.0, "Reward card is laid out")
+			assert_true(
+				Rect2(Vector2.ZERO, host.size).encloses(Rect2(child.position, child.size)),
+				"Reward card is on screen"
+			)

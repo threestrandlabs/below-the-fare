@@ -41,11 +41,11 @@ func _ready() -> void:
 	name = "CardRewardPick"
 	z_index = 50
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(0.03, 0.02, 0.05, 0.82)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
 	_title = _label("PICK A CARD FOR YOUR DECK", 22, ORANGE)

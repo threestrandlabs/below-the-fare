@@ -91,7 +91,7 @@ static func _on_banner_input(enc: Variant, event: InputEvent) -> void:
 	shade.color = Color(0.03, 0.02, 0.05, 0.55)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.z_index = 44
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fx.add_child(shade)
 	var view := make_card(card, bool(intent.get("skipped", false)))
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
