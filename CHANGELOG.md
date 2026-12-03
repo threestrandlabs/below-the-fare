@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Encounters on touch: tap a card to inspect it, tap again to play (no accidental plays); the hand is a two-column grid and each card shows its effect or why it is locked.
+- When no card is playable, End turn pulses and the preview says what the opponent will do next, so a turn can never feel stuck.
+- Paced turn sequence: cards lift and resolve with floating numbers, flashes and shakes; the opponent's move gets a banner, wind-up, lunge and hit before a fresh hand is dealt in. Bars animate.
+- District tap-to-walk: tapping fog or a wall walks to the nearest reachable cell, the route stays visible while walking, and steps glide instead of stopping each tile.
+
 ## [0.1.0-alpha.4] - 2026-12-02
 
 ### Added

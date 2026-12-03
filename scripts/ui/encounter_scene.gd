@@ -7,12 +7,35 @@ const OPPONENT_PATHS := {
 	&"suspicious_uncle": "res://data/opponents/suspicious_uncle.tres",
 }
 
+## Pacing for the turn sequence (seconds). Kept deliberately readable on touch.
+const CARD_LIFT_TIME := 0.3
+const CARD_SETTLE_TIME := 0.25
+const ENEMY_BANNER_TIME := 0.55
+const ENEMY_WINDUP_TIME := 0.5
+const ENEMY_HIT_TIME := 1.0
+const DEAL_STAGGER := 0.09
+const FINISH_DELAY := 0.9
+const COLOR_DAMAGE := Color("#ff6b4a")
+const COLOR_TALK := Color("#8fd3ff")
+const COLOR_BLOCK := Color("#f5c56b")
+const COLOR_MUTED := Color("#c9c3b8")
+
 var rules: EncounterRules = EncounterRules.new()
+var fx: EncounterFx
 var _opponent: OpponentData
 var _card_buttons: Array[Button] = []
 var _hovered_card: CardData = null
+## Portrait/touch: index of the card tapped once (tap again to play), -1 if none.
+var _selected_index: int = -1
+## True while a card or enemy-turn sequence is animating; input is ignored.
+var _busy: bool = false
+## Hand buttons start hidden and are dealt in after the opening or an enemy turn.
+var _deal_hidden: bool = false
+var _hand_grid: GridContainer
+var _end_turn_pulse: Tween
+var _end_turn_stuck: bool = false
+var _bar_tweens: Dictionary = {}
 var _finishing_started: bool = false
-var _shake_tween: Tween
 var _deck_specs: Array[Dictionary] = []
 var _deck_counts: Dictionary = {}
 var _is_portrait: bool = false
@@ -112,6 +135,7 @@ func _ready() -> void:
 	_intent_style_landscape = intent_banner.get_theme_stylebox("panel")
 	_preview_style_landscape = preview_panel.get_theme_stylebox("panel")
 
+	_build_fx_nodes()
 	Responsive.layout_changed.connect(_on_layout_changed)
 	_apply_layout(Responsive.portrait)
 
@@ -129,8 +153,6 @@ func _ready() -> void:
 	)
 
 	rules.state_changed.connect(_refresh_ui)
-	rules.card_played.connect(_on_card_played)
-	rules.turn_resolved.connect(_on_turn_resolved)
 	rules.encounter_finished.connect(_on_encounter_finished)
 
 	undo_btn.pressed.connect(_on_undo_pressed)
@@ -160,257 +182,15 @@ func _on_layout_changed(is_portrait: bool) -> void:
 
 func _apply_layout(is_portrait: bool) -> void:
 	_is_portrait = is_portrait
+	fx.portrait = is_portrait
 	theme = NoirTheme.create_theme(is_portrait)
 	ren_portrait.portrait_crop = is_portrait
 	opp_portrait.portrait_crop = is_portrait
 
-	_apply_top_bar_layout(is_portrait)
-	_apply_stage_layout(is_portrait)
-	_apply_bottom_bar_layout(is_portrait)
-	_apply_info_popup_layout(is_portrait)
-
-
-func _apply_top_bar_layout(is_portrait: bool) -> void:
-	top_hbox.vertical = is_portrait
-	if is_portrait:
-		top_bar.custom_minimum_size = Vector2.ZERO
-		top_margin.add_theme_constant_override("margin_left", 6)
-		top_margin.add_theme_constant_override("margin_right", 6)
-		top_margin.add_theme_constant_override("margin_top", 4)
-		top_margin.add_theme_constant_override("margin_bottom", 4)
-		top_hbox.add_theme_constant_override("separation", 6)
-		stats_flow.add_theme_constant_override("h_separation", 12)
-		stats_flow.add_theme_constant_override("v_separation", 2)
-		stats_flow.size_flags_vertical = Control.SIZE_FILL
-		for lbl in [composure_label, money_label, night_label, ap_top_label, location_label]:
-			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
-		location_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		top_buttons_row.visible = true
-		top_buttons_row.add_theme_constant_override("separation", 8)
-		top_buttons_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_reparent_in_order([notebook_btn, bag_btn, flee_btn], top_buttons_row, 0)
-		for btn in [notebook_btn, bag_btn, flee_btn]:
-			btn.custom_minimum_size = Vector2(120, 56)
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
-	else:
-		top_bar.custom_minimum_size = Vector2(0, 60)
-		top_margin.add_theme_constant_override("margin_left", 16)
-		top_margin.add_theme_constant_override("margin_right", 16)
-		top_margin.add_theme_constant_override("margin_top", 4)
-		top_margin.add_theme_constant_override("margin_bottom", 4)
-		top_hbox.add_theme_constant_override("separation", 16)
-		stats_flow.add_theme_constant_override("h_separation", 36)
-		stats_flow.add_theme_constant_override("v_separation", 4)
-		stats_flow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		for lbl in [composure_label, money_label, night_label, ap_top_label]:
-			lbl.add_theme_font_size_override("font_size", 24)
-		location_label.add_theme_font_size_override("font_size", 22)
-		location_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		top_buttons_row.visible = false
-		_reparent_in_order([notebook_btn, bag_btn, flee_btn], right_vbox, 0)
-		for btn in [notebook_btn, bag_btn, flee_btn]:
-			btn.custom_minimum_size = Vector2(0, 50)
-			btn.size_flags_horizontal = Control.SIZE_FILL
-			btn.remove_theme_font_size_override("font_size")
-
-
-func _apply_stage_layout(is_portrait: bool) -> void:
-	if is_portrait:
-		right_panel.visible = false
-		stage_margin.add_theme_constant_override("margin_left", 8)
-		stage_margin.add_theme_constant_override("margin_right", 8)
-		stage_margin.add_theme_constant_override("margin_top", 6)
-		stage_margin.add_theme_constant_override("margin_bottom", 6)
-		stage_vbox.add_theme_constant_override("separation", 6)
-		panels_hbox.add_theme_constant_override("separation", 8)
-		panels_hbox.size_flags_vertical = Control.SIZE_FILL
-		var compact_comic := _make_compact_style(_comic_style_landscape, 8, 6)
-		ren_panel.add_theme_stylebox_override("panel", compact_comic)
-		opp_panel.add_theme_stylebox_override("panel", compact_comic)
-		intent_banner.add_theme_stylebox_override(
-			"panel", _make_compact_style(_intent_style_landscape, 6, 4)
-		)
-		preview_panel.add_theme_stylebox_override(
-			"panel", _make_compact_style(_preview_style_landscape, 10, 6)
-		)
-		ren_vbox.add_theme_constant_override("separation", 4)
-		opp_vbox.add_theme_constant_override("separation", 4)
-		ren_status_row.add_theme_constant_override("h_separation", 10)
-		ren_status_row.add_theme_constant_override("v_separation", 2)
-		intent_hbox.add_theme_constant_override("separation", 6)
-		intent_icon.custom_minimum_size = Vector2(26, 26)
-		intent_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ren_portrait.custom_minimum_size = Vector2(0, 130)
-		opp_portrait.custom_minimum_size = Vector2(0, 130)
-		ren_composure_bar.custom_minimum_size = Vector2(0, 16)
-		opp_resolve_bar.custom_minimum_size = Vector2(0, 14)
-		opp_talk_bar.custom_minimum_size = Vector2(0, 14)
-		opp_desc_label.visible = false
-		for lbl in [
-			ren_tag, ren_composure_text, intent_label, opp_name_label,
-			opp_resolve_text, opp_talk_text, opp_status_label,
-			preview_title_label, preview_body_label, deck_summary_label,
-		]:
-			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
-			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		for lbl in [ren_ap_label, ren_block_label]:
-			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
-			lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-		preview_panel.custom_minimum_size = Vector2(0, 108)
-		preview_scroll.custom_minimum_size = Vector2(0, 96)
-		hand_scroll.visible = true
-		hand_container.vertical = true
-		hand_container.add_theme_constant_override("separation", 8)
-		hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_reparent_in_order([hand_container, deck_summary_label], hand_scroll_vbox, 0)
-	else:
-		right_panel.visible = true
-		stage_margin.add_theme_constant_override("margin_left", 20)
-		stage_margin.add_theme_constant_override("margin_right", 20)
-		stage_margin.add_theme_constant_override("margin_top", 12)
-		stage_margin.add_theme_constant_override("margin_bottom", 10)
-		stage_vbox.add_theme_constant_override("separation", 12)
-		panels_hbox.add_theme_constant_override("separation", 18)
-		panels_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		ren_panel.add_theme_stylebox_override("panel", _comic_style_landscape)
-		opp_panel.add_theme_stylebox_override("panel", _comic_style_landscape)
-		intent_banner.add_theme_stylebox_override("panel", _intent_style_landscape)
-		preview_panel.add_theme_stylebox_override("panel", _preview_style_landscape)
-		ren_vbox.add_theme_constant_override("separation", 8)
-		opp_vbox.add_theme_constant_override("separation", 8)
-		ren_status_row.add_theme_constant_override("h_separation", 24)
-		ren_status_row.add_theme_constant_override("v_separation", 4)
-		intent_hbox.add_theme_constant_override("separation", 10)
-		intent_icon.custom_minimum_size = Vector2(32, 32)
-		intent_label.size_flags_horizontal = Control.SIZE_FILL
-		intent_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		ren_portrait.custom_minimum_size = Vector2(260, 150)
-		opp_portrait.custom_minimum_size = Vector2(260, 140)
-		ren_composure_bar.custom_minimum_size = Vector2(0, 24)
-		opp_resolve_bar.custom_minimum_size = Vector2(0, 20)
-		opp_talk_bar.custom_minimum_size = Vector2(0, 20)
-		opp_desc_label.visible = true
-		ren_tag.add_theme_font_size_override("font_size", 20)
-		ren_tag.autowrap_mode = TextServer.AUTOWRAP_OFF
-		ren_composure_text.add_theme_font_size_override("font_size", 21)
-		ren_composure_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-		ren_ap_label.add_theme_font_size_override("font_size", 22)
-		ren_ap_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		ren_block_label.add_theme_font_size_override("font_size", 22)
-		ren_block_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		intent_label.add_theme_font_size_override("font_size", 22)
-		opp_name_label.add_theme_font_size_override("font_size", 22)
-		opp_name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		opp_resolve_text.add_theme_font_size_override("font_size", 19)
-		opp_resolve_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-		opp_talk_text.add_theme_font_size_override("font_size", 19)
-		opp_talk_text.autowrap_mode = TextServer.AUTOWRAP_OFF
-		opp_status_label.add_theme_font_size_override("font_size", 18)
-		opp_status_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		preview_title_label.add_theme_font_size_override("font_size", 20)
-		preview_title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		preview_body_label.add_theme_font_size_override("font_size", 20)
-		preview_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-		deck_summary_label.add_theme_font_size_override("font_size", 16)
-		deck_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-		preview_panel.custom_minimum_size = Vector2(0, 84)
-		preview_scroll.custom_minimum_size = Vector2(0, 64)
-		hand_scroll.visible = false
-		hand_container.vertical = false
-		hand_container.add_theme_constant_override("separation", 12)
-		hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_reparent_in_order([hand_container], bottom_hbox, 0)
-		_reparent_in_order([deck_summary_label], right_vbox, right_vbox.get_child_count())
-
-
-func _apply_bottom_bar_layout(is_portrait: bool) -> void:
-	if is_portrait:
-		bottom_bar.custom_minimum_size = Vector2.ZERO
-		bottom_margin.add_theme_constant_override("margin_left", 8)
-		bottom_margin.add_theme_constant_override("margin_right", 8)
-		bottom_margin.add_theme_constant_override("margin_top", 6)
-		bottom_margin.add_theme_constant_override("margin_bottom", 6)
-		bottom_hbox.add_theme_constant_override("separation", 10)
-		undo_btn.custom_minimum_size = Vector2(120, 56)
-		undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		undo_btn.size_flags_stretch_ratio = 1.0
-		undo_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
-		end_turn_btn.custom_minimum_size = Vector2(180, 56)
-		end_turn_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		end_turn_btn.size_flags_stretch_ratio = 1.8
-		end_turn_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
-	else:
-		bottom_bar.custom_minimum_size = Vector2(0, 84)
-		bottom_margin.add_theme_constant_override("margin_left", 16)
-		bottom_margin.add_theme_constant_override("margin_right", 12)
-		bottom_margin.add_theme_constant_override("margin_top", 8)
-		bottom_margin.add_theme_constant_override("margin_bottom", 8)
-		bottom_hbox.add_theme_constant_override("separation", 14)
-		undo_btn.custom_minimum_size = Vector2(130, 52)
-		undo_btn.size_flags_horizontal = Control.SIZE_FILL
-		undo_btn.size_flags_stretch_ratio = 1.0
-		undo_btn.remove_theme_font_size_override("font_size")
-		end_turn_btn.custom_minimum_size = Vector2(210, 52)
-		end_turn_btn.size_flags_horizontal = Control.SIZE_FILL
-		end_turn_btn.size_flags_stretch_ratio = 1.0
-		end_turn_btn.remove_theme_font_size_override("font_size")
-
-
-func _apply_info_popup_layout(is_portrait: bool) -> void:
-	info_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if is_portrait:
-		info_popup.custom_minimum_size = Vector2.ZERO
-		info_popup.anchor_left = 0.0
-		info_popup.anchor_right = 1.0
-		info_popup.anchor_top = 0.14
-		info_popup.anchor_bottom = 0.86
-		info_popup.offset_left = 16.0
-		info_popup.offset_right = -16.0
-		info_popup.offset_top = 0.0
-		info_popup.offset_bottom = 0.0
-		info_popup.add_theme_stylebox_override("panel", NoirTheme.create_popup_box(16, 16))
-		info_title_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_TITLE_SIZE)
-		info_body_label.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
-		info_close_btn.custom_minimum_size = Vector2(160, 56)
-		info_close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_close_btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BUTTON_SIZE)
-	else:
-		info_popup.custom_minimum_size = Vector2(460, 220)
-		info_popup.anchor_left = 0.5
-		info_popup.anchor_right = 0.5
-		info_popup.anchor_top = 0.5
-		info_popup.anchor_bottom = 0.5
-		info_popup.offset_left = -230.0
-		info_popup.offset_right = 230.0
-		info_popup.offset_top = -110.0
-		info_popup.offset_bottom = 110.0
-		info_popup.remove_theme_stylebox_override("panel")
-		info_title_label.add_theme_font_size_override("font_size", 24)
-		info_body_label.add_theme_font_size_override("font_size", 20)
-		info_close_btn.custom_minimum_size = Vector2.ZERO
-		info_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-		info_close_btn.remove_theme_font_size_override("font_size")
-
-
-func _make_compact_style(base: StyleBox, pad_x: int, pad_y: int) -> StyleBoxFlat:
-	var box := (base.duplicate() as StyleBoxFlat) if base is StyleBoxFlat else StyleBoxFlat.new()
-	box.content_margin_left = pad_x
-	box.content_margin_right = pad_x
-	box.content_margin_top = pad_y
-	box.content_margin_bottom = pad_y
-	return box
-
-
-func _reparent_in_order(nodes: Array[Control], target: Node, start_idx: int) -> void:
-	for i in range(nodes.size()):
-		var node := nodes[i]
-		if node.get_parent() != target:
-			node.reparent(target, false)
-		var idx := mini(start_idx + i, target.get_child_count() - 1)
-		target.move_child(node, idx)
+	EncounterLayout.apply_top_bar_layout(self, is_portrait)
+	EncounterLayout.apply_stage_layout(self, is_portrait)
+	EncounterLayout.apply_bottom_bar_layout(self, is_portrait)
+	EncounterLayout.apply_info_popup_layout(self, is_portrait)
 
 
 func _setup_opening() -> void:
@@ -424,9 +204,16 @@ func _setup_opening() -> void:
 				target_idx = i
 				break
 		if target_idx < _card_buttons.size():
-			_card_buttons[target_idx].grab_focus()
-			_on_card_hovered(rules.state.hand[target_idx])
+			if _is_portrait:
+				_selected_index = target_idx
+				_refresh_ui()
+			else:
+				_card_buttons[target_idx].grab_focus()
+				_on_card_hovered(rules.state.hand[target_idx])
 		return
+
+	_deal_hidden = true
+	_rebuild_hand_buttons()
 
 	var intro := _opponent.intro_line if not _opponent.intro_line.is_empty() else _opponent.description
 	dialogue_box.show_lines([
@@ -461,7 +248,7 @@ func _refresh_ui() -> void:
 
 	ren_tag.text = "REN" if _is_portrait else "REN  •  DELIVERY RIDER"
 	ren_composure_bar.max_value = st.ren_max_composure
-	ren_composure_bar.value = st.ren_composure
+	_set_bar(ren_composure_bar, st.ren_composure)
 	ren_composure_text.text = (
 		"Composure %d/%d" % [st.ren_composure, st.ren_max_composure] if _is_portrait
 		else "Composure %d / %d" % [st.ren_composure, st.ren_max_composure]
@@ -500,11 +287,11 @@ func _refresh_ui() -> void:
 	opp_portrait.set_portrait(_opponent.portrait_id, opp_expr)
 
 	opp_resolve_bar.max_value = st.opp_max_resolve
-	opp_resolve_bar.value = st.opp_resolve
+	_set_bar(opp_resolve_bar, st.opp_resolve)
 	opp_resolve_text.text = _base_resolve_text()
 
 	opp_talk_bar.max_value = st.opp_max_talk
-	opp_talk_bar.value = st.opp_talk
+	_set_bar(opp_talk_bar, st.opp_talk)
 	opp_talk_text.text = _base_talk_text()
 
 	if st.opponent_distracted:
@@ -515,11 +302,50 @@ func _refresh_ui() -> void:
 
 	turn_log_label.text = "Turn %d\n%s" % [st.turn_index + 1, st.last_log]
 	_refresh_deck_summary()
-	undo_btn.disabled = not rules.can_undo() or st.is_finished()
-	end_turn_btn.disabled = st.is_finished()
-
 	_rebuild_hand_buttons()
 	_refresh_preview()
+	_refresh_action_buttons()
+
+
+func _refresh_action_buttons() -> void:
+	var st := rules.state
+	undo_btn.disabled = _busy or not rules.can_undo() or st.is_finished()
+	end_turn_btn.disabled = _busy or st.is_finished()
+	for btn in [notebook_btn, bag_btn, flee_btn]:
+		btn.disabled = _busy
+	_set_end_turn_stuck(not _busy and not st.is_finished() and not _has_playable_card())
+
+
+func _has_playable_card() -> bool:
+	for card in rules.state.hand:
+		if rules.can_play_card(card).ok:
+			return true
+	return false
+
+
+## When no card can be played, End turn is the only move: make that unmissable.
+func _set_end_turn_stuck(stuck: bool) -> void:
+	end_turn_btn.text = "End turn  >>" if stuck else "End turn"
+	if stuck == _end_turn_stuck:
+		return
+	_end_turn_stuck = stuck
+	if _end_turn_pulse and _end_turn_pulse.is_valid():
+		_end_turn_pulse.kill()
+	end_turn_btn.modulate = Color.WHITE
+	if not stuck:
+		end_turn_btn.remove_theme_stylebox_override("normal")
+		end_turn_btn.remove_theme_stylebox_override("hover")
+		return
+	var hot := EncounterLayout.card_box(Color("#5a2e12"), NoirTheme.ACCENT_ORANGE, 3)
+	end_turn_btn.add_theme_stylebox_override("normal", hot)
+	end_turn_btn.add_theme_stylebox_override("hover", hot)
+	if _fast():
+		return
+	_end_turn_pulse = create_tween().set_loops()
+	_end_turn_pulse.tween_property(end_turn_btn, "modulate", Color(1.35, 1.12, 0.85), 0.55) \
+		.set_trans(Tween.TRANS_SINE)
+	_end_turn_pulse.tween_property(end_turn_btn, "modulate", Color.WHITE, 0.55) \
+		.set_trans(Tween.TRANS_SINE)
 
 
 func _index_deck(deck: Array[CardData]) -> void:
@@ -558,10 +384,15 @@ func _refresh_deck_summary() -> void:
 
 func _rebuild_hand_buttons() -> void:
 	for btn in _card_buttons:
+		if btn.get_parent() != null:
+			btn.get_parent().remove_child(btn)
 		btn.queue_free()
 	_card_buttons.clear()
 
 	var st := rules.state
+	if _selected_index >= st.hand.size():
+		_selected_index = -1
+	var parent: Container = _hand_grid if _is_portrait else hand_container
 	for i in range(st.hand.size()):
 		var card := st.hand[i]
 		var check := rules.can_play_card(card)
@@ -578,54 +409,111 @@ func _rebuild_hand_buttons() -> void:
 			card.description,
 		]
 		if _is_portrait:
-			var prev := rules.preview_card(card, _opponent)
-			var outcome_line: String = prev.summary if prev.playable else prev.reason
-			btn.text = "%s (%d AP)  —  %s\n%s" % [
-				card.card_name, card.ap_cost, outcome_line, card.description
-			]
-			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.custom_minimum_size = Vector2(120, 68)
-			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			btn.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
+			_style_portrait_card(btn, i, card, check)
 		else:
 			btn.text = "[%s %d]" % [card.card_name, card.ap_cost]
 			btn.custom_minimum_size = Vector2(144, 52)
-		btn.focus_mode = Control.FOCUS_ALL
-		if not check.ok:
-			btn.modulate = Color(0.65, 0.63, 0.66, 0.85)
-		btn.pressed.connect(_on_card_pressed.bind(card))
-		btn.mouse_entered.connect(_on_card_hovered.bind(card))
-		btn.focus_entered.connect(_on_card_hovered.bind(card))
-		btn.mouse_exited.connect(_on_card_unhovered.bind(card))
-		hand_container.add_child(btn)
+			btn.focus_mode = Control.FOCUS_ALL
+			if not check.ok:
+				btn.modulate = Color(0.65, 0.63, 0.66, 0.85)
+			btn.mouse_entered.connect(_on_card_hovered.bind(card))
+			btn.focus_entered.connect(_on_card_hovered.bind(card))
+			btn.mouse_exited.connect(_on_card_unhovered.bind(card))
+		btn.pressed.connect(_on_card_pressed.bind(i))
+		if _deal_hidden:
+			btn.modulate.a = 0.0
+		parent.add_child(btn)
 		_card_buttons.append(btn)
+
+
+## Touch card: name and cost on top, a short effect (or why it is locked) below.
+## No hover on phones, so everything needed to choose is printed on the card.
+func _style_portrait_card(btn: Button, idx: int, card: CardData, check: Dictionary) -> void:
+	var selected := idx == _selected_index
+	var line2 := ""
+	if not check.ok:
+		line2 = "Locked: %s" % _short_lock_reason(card)
+	elif selected:
+		line2 = "Tap again to play >>"
+	else:
+		line2 = _card_effect_short(card)
+	btn.text = "%s  (%d AP)\n%s" % [card.card_name, card.ap_cost, line2]
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(0, 66)
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 18)
+	if selected:
+		var box := EncounterLayout.card_box(Color("#3d2616"), NoirTheme.ACCENT_ORANGE, 3)
+		for state_name in ["normal", "hover", "pressed"]:
+			btn.add_theme_stylebox_override(state_name, box)
+		btn.add_theme_color_override("font_color", Color("#ffe2c4"))
+		btn.add_theme_color_override("font_hover_color", Color("#ffe2c4"))
+	elif not check.ok:
+		var dim := EncounterLayout.card_box(Color("#17151bcc"), Color("#2c2933"), 1)
+		for state_name in ["normal", "hover", "pressed"]:
+			btn.add_theme_stylebox_override(state_name, dim)
+		btn.add_theme_color_override("font_color", NoirTheme.TEXT_MUTED)
+		btn.add_theme_color_override("font_hover_color", NoirTheme.TEXT_MUTED)
+	else:
+		var box := EncounterLayout.card_box(NoirTheme.BG_BUTTON, NoirTheme.BORDER_INK, 2)
+		for state_name in ["normal", "hover"]:
+			btn.add_theme_stylebox_override(state_name, box)
+
+
+func _card_effect_short(card: CardData) -> String:
+	var prev := rules.preview_card(card, _opponent)
+	var txt: String = prev.summary
+	match card.effect_type:
+		&"fight":
+			txt = "Hits their Guard" if prev.resolve_delta == 0 else "%d Resolve" % prev.resolve_delta
+		&"talk":
+			txt = "+%d Talk" % prev.talk_delta
+			if prev.block_delta > 0:
+				txt += ", +%d Block" % prev.block_delta
+		&"block":
+			txt = "+%d Block this turn" % prev.block_delta
+		&"distract":
+			txt = "Skip their move"
+		&"sneak":
+			txt = "Escape the fight"
+	return txt
+
+
+func _short_lock_reason(card: CardData) -> String:
+	if rules.state.ap < card.ap_cost:
+		return "need %d AP" % card.ap_cost
+	if card.effect_type == &"sneak" and not rules.state.opponent_distracted:
+		return "Distract first"
+	return "can't play"
 
 
 func _refresh_preview() -> void:
 	opp_resolve_text.modulate = Color.WHITE
 	opp_talk_text.modulate = Color.WHITE
-	if _hovered_card == null or not (_hovered_card in rules.state.hand):
+	var focus_card := _focused_card()
+	if focus_card == null:
 		var st := rules.state
 		if _is_portrait:
-			preview_title_label.text = "TURN %d  •  DRAW %d / DISCARD %d" % [
-				st.turn_index + 1, st.draw_pile.size(), st.discard_pile.size()
+			preview_title_label.text = "TURN %d  •  AP %d/%d" % [
+				st.turn_index + 1, st.ap, st.max_ap
 			]
 		else:
 			preview_title_label.text = "HOVER OR FOCUS A CARD"
-		preview_body_label.text = st.last_log
+		preview_body_label.text = _idle_hint()
 		opp_resolve_text.text = _base_resolve_text()
 		opp_talk_text.text = _base_talk_text()
 		return
 
-	var prev := rules.preview_card(_hovered_card, _opponent)
-	var copies := int(_deck_counts.get(_hovered_card.id, 1))
+	var prev := rules.preview_card(focus_card, _opponent)
+	var copies := int(_deck_counts.get(focus_card.id, 1))
 	var copy_note := "%dx in deck" % copies
 	preview_title_label.text = "%s (%d AP  •  %s)" % [
-		_hovered_card.card_name, _hovered_card.ap_cost, copy_note
+		focus_card.card_name, focus_card.ap_cost, copy_note
 	]
 	if prev.playable:
-		preview_body_label.text = "%s  —  %s" % [prev.summary, _hovered_card.description]
+		preview_body_label.text = "%s  —  %s" % [prev.summary, focus_card.description]
 		if prev.resolve_delta != 0:
 			opp_resolve_text.text = "Resolve %d -> %d" % [prev.resolve_before, prev.resolve_after]
 			opp_resolve_text.modulate = Color("#f59d56")
@@ -640,9 +528,53 @@ func _refresh_preview() -> void:
 			ren_block_label.text = "Block %d -> %d" % [prev.block_before, prev.block_after]
 			ren_block_label.modulate = Color("#f59d56")
 	else:
-		preview_body_label.text = "%s  (%s)" % [prev.reason, _hovered_card.description]
+		preview_body_label.text = "%s  (%s)" % [prev.reason, focus_card.description]
 		opp_resolve_text.text = _base_resolve_text()
 		opp_talk_text.text = _base_talk_text()
+
+
+func _focused_card() -> CardData:
+	var hand := rules.state.hand
+	if _is_portrait:
+		if _selected_index >= 0 and _selected_index < hand.size():
+			return hand[_selected_index]
+		return null
+	if _hovered_card != null and _hovered_card in hand:
+		return _hovered_card
+	return null
+
+
+## What to do next, plus what the opponent is about to do to you.
+func _idle_hint() -> String:
+	var st := rules.state
+	if st.is_finished():
+		return st.last_log
+	var forecast := _intent_forecast()
+	if not _has_playable_card():
+		var why := "Out of AP." if st.ap == 0 else "Nothing playable."
+		return "%s Tap END TURN >>\n%s" % [why, forecast]
+	var how := "Tap a card to inspect it, tap again to play." if _is_portrait else st.last_log
+	return "%s\nNext: %s" % [how, forecast]
+
+
+func _intent_forecast() -> String:
+	var st := rules.state
+	var intent := rules.get_current_intent()
+	var who := _opponent.opponent_name.get_slice(",", 0)
+	if bool(intent.get("skipped", false)):
+		return "%s is distracted and skips a move." % who
+	var amount := int(intent.amount)
+	match intent.kind:
+		&"attack":
+			var loss := maxi(0, amount - st.ren_block)
+			if loss == 0:
+				return "%s attacks for %d, fully blocked." % [who, amount]
+			return "%s attacks: you lose %d Composure." % [who, loss]
+		&"guard":
+			return "%s raises %d Guard." % [who, amount]
+		&"haggle_back":
+			return "%s pushes back %d Talk." % [who, amount]
+	return "%s waits." % who
 
 
 func _base_resolve_text() -> String:
@@ -671,55 +603,190 @@ func _on_card_unhovered(card: CardData) -> void:
 		_refresh_preview()
 
 
-func _on_card_pressed(card: CardData) -> void:
-	if not rules.can_play_card(card).ok:
+func _on_card_pressed(idx: int) -> void:
+	if _busy or rules.state.is_finished() or idx >= rules.state.hand.size():
+		return
+	var card := rules.state.hand[idx]
+	var check := rules.can_play_card(card)
+	if _is_portrait and _selected_index != idx:
+		# First tap only inspects: no accidental plays while scrolling or reading.
+		AudioManager.play_ui_click()
+		_selected_index = idx
+		_refresh_ui()
+		return
+	if not check.ok:
+		AudioManager.play_alert()
 		_hovered_card = card
 		_refresh_preview()
+		if idx < _card_buttons.size():
+			fx.shake(_card_buttons[idx], 6.0)
 		return
+	_play_card_sequence(idx)
+
+
+func _play_card_sequence(idx: int) -> void:
+	var card := rules.state.hand[idx]
+	var prev := rules.preview_card(card, _opponent)
+	_set_busy(true)
 	AudioManager.play_ui_click()
+	if idx < _card_buttons.size() and not _fast():
+		var btn := _card_buttons[idx]
+		btn.pivot_offset = btn.size * 0.5
+		var lift := create_tween().set_parallel(true)
+		lift.tween_property(btn, "scale", Vector2(1.1, 1.1), CARD_LIFT_TIME * 0.4) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		lift.tween_property(btn, "modulate", Color(1.5, 1.2, 0.9, 0.0), CARD_LIFT_TIME) \
+			.set_delay(CARD_LIFT_TIME * 0.3)
+		await lift.finished
+	_selected_index = -1
 	_hovered_card = null
 	rules.play_card(card, _opponent)
-	if not _card_buttons.is_empty() and not rules.state.is_finished():
-		_card_buttons[0].grab_focus()
+	_card_fx(card, prev)
+	await _pause(CARD_SETTLE_TIME)
+	if rules.state.is_finished():
+		return
+	_set_busy(false)
 
 
-func _on_card_played(card: CardData, _log_text: String) -> void:
-	if card.effect_type == &"fight":
-		_nudge_panel(opp_panel, Vector2(10, -4))
-	elif card.effect_type == &"talk":
-		_nudge_panel(opp_panel, Vector2(0, -6))
-	else:
-		_nudge_panel(ren_panel, Vector2(-6, -4))
+func _card_fx(card: CardData, prev: Dictionary) -> void:
+	match card.effect_type:
+		&"fight":
+			if prev.resolve_delta != 0:
+				fx.float_text(opp_panel, "%d RESOLVE" % prev.resolve_delta, COLOR_DAMAGE)
+				fx.flash(opp_portrait, Color(1.8, 0.7, 0.6))
+				fx.shake(opp_panel, 12.0)
+				AudioManager.play_alert()
+			else:
+				fx.float_text(opp_panel, "GUARDED", COLOR_MUTED)
+				fx.shake(opp_panel, 5.0)
+		&"talk":
+			fx.float_text(opp_panel, "+%d TALK" % prev.talk_delta, COLOR_TALK)
+			fx.flash(opp_portrait, Color(0.8, 1.1, 1.5))
+			fx.bob(opp_panel)
+			if prev.block_delta > 0:
+				fx.float_text(ren_panel, "+%d BLOCK" % prev.block_delta, COLOR_BLOCK)
+		&"block":
+			fx.float_text(ren_panel, "+%d BLOCK" % prev.block_delta, COLOR_BLOCK)
+			fx.flash(ren_portrait, Color(1.4, 1.25, 0.8))
+			fx.bob(ren_panel)
+		&"distract":
+			fx.float_text(opp_panel, "DISTRACTED!", COLOR_BLOCK)
+			fx.pop(intent_banner)
+			fx.shake(opp_panel, 6.0)
+		&"sneak":
+			fx.float_text(ren_panel, "SLIPPING AWAY", COLOR_TALK)
 
 
-func _on_turn_resolved(_log_text: String) -> void:
-	_nudge_panel(ren_panel, Vector2(-12, 4))
-
-
-func _nudge_panel(panel: Control, delta: Vector2) -> void:
-	if _shake_tween and _shake_tween.is_valid():
-		_shake_tween.kill()
-	panel.pivot_offset = panel.size * 0.5
-	panel.position += delta
-	_shake_tween = create_tween()
-	_shake_tween.tween_property(panel, "position", panel.position - delta, 0.16) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func _on_turn_ended_visuals(intent: Dictionary, before: Dictionary) -> void:
+	var st := rules.state
+	if bool(intent.get("skipped", false)):
+		fx.float_text(opp_panel, "SKIPS A MOVE", COLOR_MUTED)
+		return
+	var amount := int(intent.amount)
+	match intent.kind:
+		&"attack":
+			var blocked := mini(int(before.block), amount)
+			var loss := int(before.composure) - st.ren_composure
+			AudioManager.play_alert()
+			if blocked > 0:
+				fx.float_text(ren_panel, "BLOCKED %d" % blocked, COLOR_BLOCK, 1)
+			if loss > 0:
+				fx.float_text(ren_panel, "-%d COMPOSURE" % loss, COLOR_DAMAGE)
+				fx.flash(ren_portrait, Color(1.8, 0.6, 0.5))
+				fx.shake(ren_panel, 16.0)
+				fx.screen_flash(Color(0.9, 0.15, 0.1, 0.28))
+			else:
+				fx.float_text(ren_panel, "NO DAMAGE", COLOR_BLOCK)
+				fx.shake(ren_panel, 6.0)
+		&"guard":
+			fx.float_text(opp_panel, "+%d GUARD" % amount, COLOR_MUTED)
+			fx.pop(opp_panel)
+		&"haggle_back":
+			var lost_talk := int(before.talk) - st.opp_talk
+			fx.float_text(opp_panel, "-%d TALK" % lost_talk, COLOR_DAMAGE)
+			fx.shake(opp_panel, 6.0)
+		_:
+			fx.float_text(opp_panel, "WATCHING...", COLOR_MUTED)
 
 
 func _on_undo_pressed() -> void:
+	if _busy:
+		return
 	AudioManager.play_ui_click()
 	_hovered_card = null
+	_selected_index = -1
 	rules.undo()
-	if not _card_buttons.is_empty():
-		_card_buttons[0].grab_focus()
+	_focus_first_card()
 
 
 func _on_end_turn_pressed() -> void:
+	if _busy or rules.state.is_finished():
+		return
+	_run_enemy_turn()
+
+
+## The opponent's move as a readable beat: banner, wind-up, lunge, hit, new hand.
+func _run_enemy_turn() -> void:
 	AudioManager.play_ui_click()
+	_selected_index = -1
 	_hovered_card = null
+	_set_busy(true)
+	var st := rules.state
+	var intent := rules.get_current_intent()
+	var before := {
+		"composure": st.ren_composure,
+		"block": st.ren_block,
+		"talk": st.opp_talk,
+	}
+	var who := _opponent.opponent_name.get_slice(",", 0).to_upper()
+	fx.show_banner("%s'S MOVE" % who)
+	await _pause(ENEMY_BANNER_TIME)
+	fx.pop(intent_banner, 1.18)
+	await _pause(ENEMY_WINDUP_TIME)
+	if not bool(intent.get("skipped", false)) and intent.kind == &"attack":
+		fx.lunge(opp_panel, Vector2(-34.0, 8.0))
+		await _pause(0.12)
+	_deal_hidden = true
 	rules.end_turn()
-	if not _card_buttons.is_empty() and not rules.state.is_finished():
-		_card_buttons[0].grab_focus()
+	_on_turn_ended_visuals(intent, before)
+	await _pause(ENEMY_HIT_TIME)
+	if rules.state.is_finished():
+		return
+	fx.show_banner("YOUR TURN")
+	_set_busy(false)
+	_deal_in()
+
+
+func _set_busy(busy: bool) -> void:
+	_busy = busy
+	_refresh_action_buttons()
+	if not busy:
+		_refresh_preview()
+
+
+func _focus_first_card() -> void:
+	if _is_portrait or _card_buttons.is_empty() or rules.state.is_finished():
+		return
+	_card_buttons[0].grab_focus()
+
+
+func _deal_in() -> void:
+	_deal_hidden = false
+	if _fast():
+		for btn in _card_buttons:
+			btn.modulate.a = 1.0
+		return
+	for i in range(_card_buttons.size()):
+		var btn := _card_buttons[i]
+		btn.pivot_offset = btn.size * 0.5
+		btn.scale = Vector2(0.82, 0.82)
+		btn.modulate.a = 0.0
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(btn, "modulate:a", 1.0, 0.22).set_delay(DEAL_STAGGER * i)
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.3).set_delay(DEAL_STAGGER * i) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	AudioManager.play_step()
+	_focus_first_card()
 
 
 func _on_encounter_finished(outcome: int) -> void:
@@ -754,6 +821,10 @@ func _on_encounter_finished(outcome: int) -> void:
 			if line.is_empty():
 				line = "Head spinning. Dropped $%d while scrambling home." % penalty
 
+	# Let the final hit land and read before the closing line.
+	await _pause(FINISH_DELAY)
+	fx.show_banner(_outcome_banner(outcome), 1.1)
+	await _pause(1.3)
 	dialogue_box.show_lines([
 		{
 			"speaker": _opponent.opponent_name,
@@ -764,12 +835,27 @@ func _on_encounter_finished(outcome: int) -> void:
 	])
 
 
+func _outcome_banner(outcome: int) -> String:
+	match outcome:
+		EncounterState.Outcome.WON_FIGHT:
+			return "THEY BACK DOWN"
+		EncounterState.Outcome.WON_TALK:
+			return "TALKED DOWN"
+		EncounterState.Outcome.WON_SNEAK:
+			return "SLIPPED AWAY"
+		EncounterState.Outcome.LOST:
+			return "NERVE BROKEN"
+	return ""
+
+
 func _on_dialogue_finished() -> void:
 	if _finishing_started:
 		GameState.finish_encounter(_opponent.id, rules.state.outcome)
 		return
-	if not _card_buttons.is_empty():
-		_card_buttons[0].grab_focus()
+	if _deal_hidden:
+		fx.show_banner("YOUR TURN")
+		_deal_in()
+	_focus_first_card()
 
 
 func _on_notebook_pressed() -> void:
@@ -826,8 +912,7 @@ func _on_use_bag_item(item_id: StringName) -> void:
 	_clear_popup_item_buttons()
 	rules.apply_bag_item(used)
 	GameState.set_composure(rules.state.ren_composure)
-	if not _card_buttons.is_empty() and not rules.state.is_finished():
-		_card_buttons[0].grab_focus()
+	_focus_first_card()
 
 
 func _clear_popup_item_buttons() -> void:
@@ -847,8 +932,7 @@ func _on_info_close_pressed() -> void:
 	AudioManager.play_ui_click()
 	_clear_popup_item_buttons()
 	info_popup.visible = false
-	if not _card_buttons.is_empty():
-		_card_buttons[0].grab_focus()
+	_focus_first_card()
 
 
 func _show_info(title: String, body: String) -> void:
@@ -856,3 +940,46 @@ func _show_info(title: String, body: String) -> void:
 	info_body_label.text = body
 	info_popup.visible = true
 	info_close_btn.grab_focus()
+
+
+## Screenshot/test runs skip every animation and wait.
+func _fast() -> bool:
+	return GameState.debug_shot_mode
+
+
+func _pause(seconds: float) -> void:
+	if _fast():
+		return
+	await get_tree().create_timer(seconds).timeout
+
+
+func _set_bar(bar: ProgressBar, value: float) -> void:
+	var key := bar.get_instance_id()
+	if _bar_tweens.has(key) and (_bar_tweens[key] as Tween).is_valid():
+		(_bar_tweens[key] as Tween).kill()
+	if _fast() or not bar.is_inside_tree() or is_equal_approx(bar.value, value):
+		bar.value = value
+		return
+	var tw := create_tween()
+	tw.tween_property(bar, "value", value, 0.5).set_trans(Tween.TRANS_CUBIC) \
+		.set_ease(Tween.EASE_OUT)
+	_bar_tweens[key] = tw
+
+
+func _build_fx_nodes() -> void:
+	_hand_grid = GridContainer.new()
+	_hand_grid.name = "HandGrid"
+	_hand_grid.columns = 2
+	_hand_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hand_grid.add_theme_constant_override("h_separation", 8)
+	_hand_grid.add_theme_constant_override("v_separation", 8)
+	hand_container.add_child(_hand_grid)
+
+	fx = EncounterFx.new()
+	fx.name = "FxLayer"
+	fx.fast = GameState.debug_shot_mode
+	add_child(fx)
+	move_child(fx, info_popup.get_index())
+
+	for bar in [ren_composure_bar, opp_resolve_bar, opp_talk_bar]:
+		bar.step = 0.01

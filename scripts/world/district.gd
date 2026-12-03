@@ -12,7 +12,9 @@ signal encounter_triggered(opponent_id: StringName)
 
 const MAP_WIDTH := 24
 const MAP_HEIGHT := 24
-const STEP_DURATION := 0.11
+const STEP_DURATION := 0.15
+## Taps on fog or walls walk to the closest reachable explored cell within this radius.
+const TAP_SNAP_RADIUS := 4
 const FOG_RADIUS := 5
 
 const FLOOR_SOURCE_ID := 0
@@ -384,15 +386,36 @@ func _update_hover(screen_pos: Vector2) -> void:
 func _handle_click(screen_pos: Vector2) -> void:
 	if not _is_screen_pos_in_map(screen_pos):
 		return
-	var target := screen_to_cell(screen_pos)
-	if not navigator.is_walkable(target) or not fog.is_explored(target):
+	var target := _nearest_reachable_cell(screen_to_cell(screen_pos))
+	if target == Vector2i(-1, -1):
 		return
 	var path := navigator.find_path(ren_cell, target)
 	if path.is_empty():
 		return
 	_pending_path = path
+	# Keep the destination and route visible while walking (touch has no hover).
+	_hovered_cell = target
+	_preview_path = path.duplicate()
+	path_overlay.queue_redraw()
 	if not _is_stepping:
 		_advance_path_queue()
+
+
+func _nearest_reachable_cell(target: Vector2i) -> Vector2i:
+	if navigator.is_walkable(target) and fog.is_explored(target) and target != ren_cell:
+		return target
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for dy in range(-TAP_SNAP_RADIUS, TAP_SNAP_RADIUS + 1):
+		for dx in range(-TAP_SNAP_RADIUS, TAP_SNAP_RADIUS + 1):
+			var c := target + Vector2i(dx, dy)
+			if c == ren_cell or not navigator.is_walkable(c) or not fog.is_explored(c):
+				continue
+			var d := Vector2(c - target).length_squared()
+			if d < best_d and not navigator.find_path(ren_cell, c).is_empty():
+				best_d = d
+				best = c
+	return best
 
 
 func _try_single_step(direction: Vector2i) -> void:
@@ -411,6 +434,9 @@ func _advance_path_queue() -> void:
 		await _step_to(next_cell)
 		if not is_inside_tree():
 			return
+	if _hovered_cell == ren_cell:
+		_hovered_cell = Vector2i(-1, -1)
+		path_overlay.queue_redraw()
 
 
 func _step_to(next_cell: Vector2i) -> void:
@@ -421,8 +447,11 @@ func _step_to(next_cell: Vector2i) -> void:
 	if _move_tween and _move_tween.is_valid():
 		_move_tween.kill()
 	_move_tween = create_tween()
+	# Mid-route steps glide at constant speed; only the last one eases to a stop.
+	var final_step := _pending_path.is_empty()
 	_move_tween.tween_property(ren_token, "position", target_pos, STEP_DURATION) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		.set_trans(Tween.TRANS_QUAD if final_step else Tween.TRANS_LINEAR) \
+		.set_ease(Tween.EASE_OUT)
 
 	_play_step_squash()
 	AudioManager.play_step()
@@ -430,7 +459,7 @@ func _step_to(next_cell: Vector2i) -> void:
 	camera.position = target_pos
 	fog.reveal_around(ren_cell)
 	_refresh_fog_texture()
-	_preview_path.clear()
+	_preview_path = _pending_path.duplicate()
 	path_overlay.queue_redraw()
 
 	GameState.advance_turn()

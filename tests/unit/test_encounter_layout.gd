@@ -144,3 +144,37 @@ func test_landscape_1600x900_and_1558x720_preserve_desktop_layout() -> void:
 			(enc.get("ren_portrait") as PortraitCanvas).portrait_crop,
 			"RenPortrait uses full bust in landscape"
 		)
+
+
+func test_portrait_out_of_moves_prompts_end_turn() -> void:
+	var ctx := await _instantiate_in_viewport(Vector2i(450, 999), true, &"debt_collector")
+	var enc: Control = ctx["enc"]
+	var rules: EncounterRules = enc.get("rules")
+	var end_btn := enc.get("end_turn_btn") as Button
+	assert_false(">>" in end_btn.text, "No prompt while cards are playable")
+	rules.state.ap = 0
+	enc.call("_refresh_ui")
+	assert_true(">>" in end_btn.text, "End turn is highlighted when nothing is playable")
+	assert_false(end_btn.disabled, "End turn stays usable when stuck")
+	var hint := (enc.get("preview_body_label") as Label).text
+	assert_true("END TURN" in hint, "Preview tells the player to end the turn: %s" % hint)
+
+
+func test_portrait_first_tap_selects_second_tap_plays() -> void:
+	var ctx := await _instantiate_in_viewport(Vector2i(450, 999), true, &"debt_collector")
+	var enc: Control = ctx["enc"]
+	var rules: EncounterRules = enc.get("rules")
+	enc.set("_selected_index", -1)
+	var idx := -1
+	for i in range(rules.state.hand.size()):
+		if rules.can_play_card(rules.state.hand[i]).ok:
+			idx = i
+			break
+	assert_gte(idx, 0, "Opening hand has a playable card")
+	var ap_before := rules.state.ap
+	enc.call("_on_card_pressed", idx)
+	assert_eq(rules.state.ap, ap_before, "First tap only selects")
+	assert_eq(int(enc.get("_selected_index")), idx, "Tapped card is selected")
+	enc.call("_on_card_pressed", idx)
+	await get_tree().process_frame
+	assert_lt(rules.state.ap, ap_before, "Second tap plays the card")
