@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"lim_ladle"
+card_name = "Ladle Swat"
+ap_cost = 0
+effect_type = &"attack"
+effect_amount = 3
+secondary_amount = 0
+tags = Array[StringName]([&"enemy"])
+description = "A soup ladle to the helmet. Deals 3 Composure damage."

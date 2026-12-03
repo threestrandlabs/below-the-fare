@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"keng_red_ink"
+card_name = "Red Ink Notice"
+ap_cost = 0
+effect_type = &"attack"
+effect_amount = 3
+secondary_amount = 0
+tags = Array[StringName]([&"enemy"])
+description = "Slaps an overdue notice on your chest. Deals 3 Composure damage."

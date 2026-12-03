@@ -89,7 +89,9 @@ func test_portrait_450x999_all_opponents_fit_and_meet_minimums() -> void:
 			assert_gte(card.size.x, 64.0, "Card is wide enough to tap")
 			assert_true(
 				hand_rect.encloses(card.get_global_rect()),
-				"%s: whole hand fits on screen without scrolling %s in %s" % [opp_id, card.get_global_rect(), hand_rect]
+				"%s: whole hand fits on screen without scrolling %s in %s" % [
+					opp_id, card.get_global_rect(), hand_rect
+				]
 			)
 			var face := card.lock_text if card.locked else card.effect_text
 			assert_false(face.is_empty(), "Card face shows its effect or lock reason")

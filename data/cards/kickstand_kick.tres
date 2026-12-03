@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"kickstand_kick"
+card_name = "Kickstand Kick"
+ap_cost = 3
+effect_type = &"fight"
+effect_amount = 9
+secondary_amount = 0
+tags = Array[StringName]([&"fight"])
+description = "Boot the kickstand into their shin. Deals 9 Resolve damage."

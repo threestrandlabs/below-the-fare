@@ -25,7 +25,16 @@ TYPES = {
     "block": (hexcol("#6e5422"), hexcol("#e0b45e")),
     "distract": (hexcol("#4b3d68"), hexcol("#b49be8")),
     "sneak": (hexcol("#2f5a42"), hexcol("#86cfa2")),
+    "focus": (hexcol("#245a5e"), hexcol("#7fd8d2")),
+    # Opponent cards: darker bodies and a crimson medallion.
+    "attack": (hexcol("#5a1a1f"), hexcol("#e0504a")),
+    "guard": (hexcol("#3d3a40"), hexcol("#b8b2bf")),
+    "haggle_back": (hexcol("#4a3020"), hexcol("#d9925a")),
 }
+ENEMY_KINDS = ("attack", "guard", "haggle_back")
+CRIMSON = hexcol("#a3242b")
+CRIMSON_HI = hexcol("#d8524a")
+CRIMSON_DEEP = hexcol("#5e1116")
 
 CARD_ART = ("swing_helmet", "dodge", "haggle", "apologise", "distract", "slip_away")
 
@@ -55,6 +64,11 @@ def build_frame(kind: str) -> "Image":
     cv.wash(m, mix(NIGHT, tint, 0.35), opacity=1.0, rough=0.4, vary=0.3, shift=0)
     cv.wash(m, tint, opacity=0.75, rough=0.8, vary=0.45, bloom=0.35, gran=0.5,
             grad=((0.2, 1.0), 0.5), shift=0)
+    if kind in ENEMY_KINDS:
+        # Opponent cards are inked heavier, with crimson spatter on the border.
+        cv.wash(m, INK, opacity=0.35, rough=1.2, vary=0.6, bloom=0.5, grad=((0, -1), 0.7), shift=0)
+        for sx, sy in ((FW - 30, 30), (24, FH - 40), (FW - 40, FH - 60)):
+            cv.splatter(sx, sy, 22, 26, 0.4, 1.8, CRIMSON_HI, 0.6)
     # Dry-brush texture streaks along the border.
     for i in range(7):
         y = 20 + i * 58 + cv.rng.normal(0, 6)
@@ -101,12 +115,14 @@ def build_frame(kind: str) -> "Image":
     cv.outline(rib, 2.2, INK)
 
     # Cost medallion: orange ink coin with a dark rim.
+    enemy = kind in ENEMY_KINDS
+    coin, coin_hi, coin_deep = (CRIMSON, CRIMSON_HI, CRIMSON_DEEP) if enemy else (ORANGE, ORANGE_HI, ORANGE_DEEP)
     cm = cv.ellipse_mask(38, 40, 30, 30)
     cv.wash(cm, INK, opacity=1.0, rough=0.3, shift=0)
     om = cv.ellipse_mask(38, 40, 25, 25)
-    cv.wash(om, ORANGE, opacity=1.0, rough=0.4, vary=0.25, shift=0)
-    cv.wash(cv.ellipse_mask(32, 33, 14, 11), ORANGE_HI, opacity=0.55, rough=1.2, shift=0)
-    cv.wash(cv.ellipse_mask(44, 50, 16, 10), ORANGE_DEEP, opacity=0.5, rough=1.2, shift=0)
+    cv.wash(om, coin, opacity=1.0, rough=0.4, vary=0.25, shift=0)
+    cv.wash(cv.ellipse_mask(32, 33, 14, 11), coin_hi, opacity=0.55, rough=1.2, shift=0)
+    cv.wash(cv.ellipse_mask(44, 50, 16, 10), coin_deep, opacity=0.5, rough=1.2, shift=0)
     cv.outline([(38 + 25 * math.cos(a), 40 + 25 * math.sin(a)) for a in np.linspace(0, math.tau, 18)[:-1]],
                1.6, INK)
     cv.grain(0.1)

@@ -100,7 +100,10 @@ def build_cards() -> None:
 
     for kind in cards.TYPES:
         cards.build_frame(kind).save(_out(f"assets/cards/frame_{kind}.png"))
-    for card_id, builder in cards.ART_BUILDERS.items():
+    import cards_more
+
+    builders = {**cards.ART_BUILDERS, **cards_more.ART_BUILDERS}
+    for card_id, builder in builders.items():
         builder().save(_out(f"assets/cards/art_{card_id}.png"))
 
 

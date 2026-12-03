@@ -35,6 +35,7 @@ var _end_turn_pulse: Tween
 var _end_turn_stuck: bool = false
 var _bar_tweens: Dictionary = {}
 var _finishing_started: bool = false
+var _reward: CardRewardPick = null
 var _deck_specs: Array[Dictionary] = []
 var _deck_counts: Dictionary = {}
 var _is_portrait: bool = false
@@ -142,7 +143,7 @@ func _ready() -> void:
 		_load_opponent(GameState.active_opponent_id),
 		GameState.district_depth
 	)
-	var deck := EncounterRules.build_starter_deck()
+	var deck := EncounterRules.build_deck(GameState.unlocked_cards)
 	_index_deck(deck)
 	var enc_seed := GameState.run_seed + GameState.turn_count * 31 + 17
 	if GameState.debug_shot_mode and enc_seed == 17:
@@ -274,7 +275,11 @@ func _refresh_ui() -> void:
 	var intent := rules.get_current_intent()
 	intent_icon.intent_kind = intent.kind
 	intent_icon.skipped = bool(intent.get("skipped", false))
-	intent_label.text = intent.label if _is_portrait else "NEXT: %s" % intent.label
+	var move_text := "%s %d" % [intent.card_name, intent.amount] if intent.amount > 0 \
+		else String(intent.card_name)
+	if bool(intent.get("skipped", false)):
+		move_text = "Skipped (%s)" % move_text
+	intent_label.text = move_text if _is_portrait else "NEXT: %s  (tap)" % move_text
 
 	opp_name_label.text = _opponent.opponent_name
 	opp_desc_label.text = _opponent.description
@@ -434,35 +439,10 @@ func _rebuild_hand_buttons() -> void:
 
 ## Touch card: everything needed to choose is printed on its face (no hover on phones).
 func _style_portrait_card(btn: Button, idx: int, card: CardData, check: Dictionary) -> void:
-	(btn as InkCard).setup(card, _card_effect_short(card), not check.ok, _short_lock_reason(card))
+	(btn as InkCard).setup(
+		card, CardText.effect_short(rules, card), not check.ok, CardText.lock_reason(rules, card)
+	)
 	(btn as InkCard).highlighted = idx == _selected_index
-
-
-func _card_effect_short(card: CardData) -> String:
-	var prev := rules.preview_card(card, _opponent)
-	var txt: String = prev.summary
-	match card.effect_type:
-		&"fight":
-			txt = "Hits Guard" if prev.resolve_delta == 0 else "%d Resolve" % prev.resolve_delta
-		&"talk":
-			txt = "+%d Talk" % prev.talk_delta
-			if prev.block_delta > 0:
-				txt += "\n+%d Block" % prev.block_delta
-		&"block":
-			txt = "+%d Block" % prev.block_delta
-		&"distract":
-			txt = "Skip move"
-		&"sneak":
-			txt = "Escape"
-	return txt
-
-
-func _short_lock_reason(card: CardData) -> String:
-	if rules.state.ap < card.ap_cost:
-		return "Need %d AP" % card.ap_cost
-	if card.effect_type == &"sneak" and not rules.state.opponent_distracted:
-		return "Distract\nfirst"
-	return "Locked"
 
 
 func _refresh_preview() -> void:
@@ -638,7 +618,9 @@ func _update_inspect() -> void:
 		return
 	var card := hand[_selected_index]
 	var check := rules.can_play_card(card)
-	_inspect.setup(card, _card_effect_short(card), not check.ok, _short_lock_reason(card))
+	_inspect.setup(
+		card, CardText.effect_short(rules, card), not check.ok, CardText.lock_reason(rules, card)
+	)
 	_inspect.tag_text = "TAP OR SWIPE UP TO PLAY" if check.ok else ""
 	# Rise out of the hand: overlap the top of the fan slightly.
 	var fan_top := (
@@ -734,7 +716,10 @@ func _run_enemy_turn() -> void:
 	fx.show_banner("%s'S MOVE" % who)
 	await _pause(ENEMY_BANNER_TIME)
 	fx.pop(intent_banner, 1.18)
-	await _pause(ENEMY_WINDUP_TIME)
+	if intent.get("card") != null and not _fast():
+		await EnemyCardShow.reveal(self, intent)
+	else:
+		await _pause(ENEMY_WINDUP_TIME)
 	if not bool(intent.get("skipped", false)) and intent.kind == &"attack":
 		fx.lunge(opp_panel, Vector2(-34.0, 8.0))
 		await _pause(0.12)
@@ -819,6 +804,8 @@ func _on_encounter_finished(outcome: int) -> void:
 	await _pause(FINISH_DELAY)
 	fx.show_banner(_outcome_banner(outcome), 1.1)
 	await _pause(1.3)
+	if outcome != EncounterState.Outcome.LOST and not _fast():
+		await CardRewardPick.offer(self)
 	dialogue_box.show_lines([
 		{
 			"speaker": _opponent.opponent_name,
@@ -987,6 +974,7 @@ func _build_fx_nodes() -> void:
 	_inspect.swiped_up.connect(func() -> void: _on_card_swiped(_selected_index))
 	fx.add_child(_inspect)
 	hand_scroll.item_rect_changed.connect(_update_inspect)
+	EnemyCardShow.attach_peek(self)
 
 	for bar in [ren_composure_bar, opp_resolve_bar, opp_talk_bar]:
 		bar.step = 0.01

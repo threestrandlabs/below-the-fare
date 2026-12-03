@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"lim_wag"
+card_name = "Wag the Finger"
+ap_cost = 0
+effect_type = &"attack"
+effect_amount = 2
+secondary_amount = 0
+tags = Array[StringName]([&"enemy"])
+description = "\"Young people nowadays...\" Deals 2 Composure damage."

@@ -570,6 +570,10 @@ func _wait_encounter_idle(enc: Control) -> void:
 			return
 		if finishing and dlg != null and dlg.visible:
 			return
+		var reward := enc.get("_reward") as CardRewardPick
+		if reward != null and is_instance_valid(reward) and reward.is_inside_tree():
+			reward.select(0)
+			reward.take()
 		await _main.get_tree().process_frame
 
 

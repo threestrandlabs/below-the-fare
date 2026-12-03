@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"raincoat_hood"
+card_name = "Raincoat Hood"
+ap_cost = 2
+effect_type = &"block"
+effect_amount = 9
+secondary_amount = 0
+tags = Array[StringName]([&"defend"])
+description = "Pull the poncho tight. Blocks up to 9 Composure damage this turn."

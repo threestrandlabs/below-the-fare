@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"show_docket"
+card_name = "Show the Docket"
+ap_cost = 2
+effect_type = &"talk"
+effect_amount = 5
+secondary_amount = 0
+tags = Array[StringName]([&"talk"])
+description = "Prove you're just doing your job. Gain +5 Talk."

@@ -19,6 +19,8 @@ static func card_played(enc: Variant, card: CardData, prev: Dictionary) -> void:
 			else:
 				enc.fx.float_text(enc.opp_panel, "GUARDED", COLOR_MUTED)
 				enc.fx.shake(enc.opp_panel, 5.0)
+			if prev.block_delta > 0:
+				enc.fx.float_text(enc.ren_panel, "+%d BLOCK" % prev.block_delta, COLOR_BLOCK)
 		&"talk":
 			enc.fx.float_text(enc.opp_panel, "+%d TALK" % prev.talk_delta, COLOR_TALK)
 			enc.fx.flash(enc.opp_portrait, Color(0.8, 1.1, 1.5))
@@ -35,6 +37,10 @@ static func card_played(enc: Variant, card: CardData, prev: Dictionary) -> void:
 			enc.fx.shake(enc.opp_panel, 6.0)
 		&"sneak":
 			enc.fx.float_text(enc.ren_panel, "SLIPPING AWAY", COLOR_TALK)
+		&"focus":
+			enc.fx.float_text(enc.ren_panel, "+%d AP" % card.effect_amount, COLOR_TALK)
+			enc.fx.flash(enc.ren_portrait, Color(0.9, 1.3, 1.5))
+			enc.fx.bob(enc.ren_panel)
 
 
 static func turn_ended(enc: Variant, intent: Dictionary, before: Dictionary) -> void:

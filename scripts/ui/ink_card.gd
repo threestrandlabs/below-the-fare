@@ -11,7 +11,7 @@ signal swiped_up
 const DESIGN := Vector2(300.0, 420.0)
 const ART_RECT := Rect2(28.0, 66.0, 244.0, 168.0)
 const COST_CENTER := Vector2(38.0, 40.0)
-const NAME_RECT := Rect2(58.0, 18.0, 200.0, 42.0)
+const NAME_RECT := Rect2(70.0, 18.0, 186.0, 42.0)
 const TYPE_CENTER := Vector2(150.0, 240.0)
 const PANEL_RECT := Rect2(40.0, 270.0, 220.0, 120.0)
 const SWIPE_PX := 46.0
@@ -25,6 +25,10 @@ const TYPE_LABELS := {
 	&"block": "GUARD",
 	&"distract": "TRICK",
 	&"sneak": "ESCAPE",
+	&"focus": "FOCUS",
+	&"attack": "THEIR STRIKE",
+	&"guard": "THEIR GUARD",
+	&"haggle_back": "THEIR RETORT",
 }
 ## Cards narrower than this print the short effect instead of the rules text.
 const DETAIL_MIN_WIDTH := 170.0
@@ -39,6 +43,8 @@ var rules_text: String = ""
 ## Short effect for the small face, e.g. "-5 Resolve" (may hold one line break).
 var effect_text: String = ""
 var locked: bool = false
+## Opponent card: the medallion shows the move's strength instead of an AP cost.
+var is_enemy: bool = false
 var lock_text: String = ""
 var highlighted: bool = false:
 	set(value):
@@ -69,12 +75,16 @@ func setup(card: CardData, p_effect: String, p_locked: bool, p_lock_text: String
 	card_id = card.id
 	card_name = card.card_name
 	ap_cost = card.ap_cost
+	is_enemy = &"enemy" in card.tags
 	effect_type = card.effect_type
 	rules_text = card.description
 	effect_text = p_effect
 	locked = p_locked
 	lock_text = p_lock_text
 	tooltip_text = "%s (%d AP)\n%s" % [card_name, ap_cost, rules_text]
+	if is_enemy:
+		tooltip_text = "%s\n%s" % [card_name, rules_text]
+		ap_cost = card.effect_amount
 	queue_redraw()
 
 
@@ -122,7 +132,11 @@ func _draw() -> void:
 
 	# Cost on the orange medallion.
 	var cost_size := maxi(13, int(34.0 * s))
-	_draw_centered(font, str(ap_cost), COST_CENTER * s, cost_size, INK, PAPER, maxi(2, int(5 * s)))
+	var cost_col := PAPER if is_enemy else INK
+	var cost_rim := INK if is_enemy else PAPER
+	_draw_centered(
+		font, str(ap_cost), COST_CENTER * s, cost_size, cost_col, cost_rim, maxi(2, int(5 * s))
+	)
 
 	# Name, shrunk to fit the banner.
 	var name_box := _r(NAME_RECT, s)
