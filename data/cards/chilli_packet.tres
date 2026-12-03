@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"chilli_packet"
+card_name = "Chilli Packet"
+ap_cost = 1
+effect_type = &"fight"
+effect_amount = 3
+secondary_amount = 0
+tags = Array[StringName]([&"fight", &"pierce"])
+description = "Flick a sauce packet at their eyes. Deals 3 Resolve damage, ignoring Guard."

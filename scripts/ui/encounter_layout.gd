@@ -77,7 +77,9 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.intent_hbox.add_theme_constant_override("separation", 6)
 		enc.intent_icon.custom_minimum_size = Vector2(26, 26)
 		enc.intent_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		enc.intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		enc.intent_label.clip_text = true
+		enc.intent_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		enc.intent_label.custom_minimum_size = Vector2(118, 0)
 		enc.ren_portrait.custom_minimum_size = Vector2(0, 72)
 		enc.opp_portrait.custom_minimum_size = Vector2(0, 72)
 		enc.ren_composure_bar.custom_minimum_size = Vector2(0, 16)
@@ -91,11 +93,13 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		]:
 			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		# One line, trimmed: enemy card names are long.
+		enc.intent_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		for lbl in [enc.ren_ap_label, enc.ren_block_label]:
 			lbl.add_theme_font_size_override("font_size", NoirTheme.PORTRAIT_BODY_SIZE)
 			lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-		enc.preview_panel.custom_minimum_size = Vector2(0, 108)
-		enc.preview_scroll.custom_minimum_size = Vector2(0, 96)
+		enc.preview_panel.custom_minimum_size = Vector2(0, 84)
+		enc.preview_scroll.custom_minimum_size = Vector2(0, 72)
 		enc.hand_scroll.visible = true
 		enc.hand_container.vertical = true
 		enc.hand_container.add_theme_constant_override("separation", 8)
@@ -106,7 +110,9 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.deck_summary_label.visible = false
 		enc.hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		enc.hand_scroll.size_flags_vertical = Control.SIZE_FILL
-		enc.hand_scroll.custom_minimum_size = Vector2(0, 140)
+		var fan_h := CardFan.needed_height(434.0)
+		enc._hand_row.custom_minimum_size = Vector2(0, fan_h)
+		enc.hand_scroll.custom_minimum_size = Vector2(0, fan_h + 2.0)
 		enc.panels_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		for canvas in [enc.ren_portrait, enc.opp_portrait]:
 			canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -131,6 +137,9 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.intent_icon.custom_minimum_size = Vector2(32, 32)
 		enc.intent_label.size_flags_horizontal = Control.SIZE_FILL
 		enc.intent_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		enc.intent_label.clip_text = false
+		enc.intent_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		enc.intent_label.custom_minimum_size = Vector2.ZERO
 		enc.ren_portrait.custom_minimum_size = Vector2(260, 150)
 		enc.opp_portrait.custom_minimum_size = Vector2(260, 140)
 		enc.ren_composure_bar.custom_minimum_size = Vector2(0, 24)

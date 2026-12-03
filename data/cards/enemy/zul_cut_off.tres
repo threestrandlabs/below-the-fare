@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"zul_cut_off"
+card_name = "Cut You Off"
+ap_cost = 0
+effect_type = &"attack"
+effect_amount = 4
+secondary_amount = 0
+tags = Array[StringName]([&"enemy"])
+description = "Swerves across your front wheel. Deals 4 Composure damage."

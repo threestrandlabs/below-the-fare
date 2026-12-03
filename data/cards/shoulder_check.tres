@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"shoulder_check"
+card_name = "Shoulder Check"
+ap_cost = 1
+effect_type = &"fight"
+effect_amount = 3
+secondary_amount = 2
+tags = Array[StringName]([&"fight"])
+description = "Barge in shoulder-first. Deals 3 Resolve damage and gain +2 Block."

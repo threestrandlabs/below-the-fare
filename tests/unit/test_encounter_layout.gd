@@ -83,13 +83,15 @@ func test_portrait_450x999_all_opponents_fit_and_meet_minimums() -> void:
 		assert_true(hand_scroll.visible, "HandScroll visible in portrait")
 		var hand_rect := hand_scroll.get_global_rect().grow(1.0)
 		for raw_btn in card_buttons:
-			var card := raw_btn as HandCard
-			assert_not_null(card, "Portrait hand uses HandCard playing cards")
+			var card := raw_btn as InkCard
+			assert_not_null(card, "Portrait hand uses InkCard playing cards")
 			assert_gte(card.size.y, 110.0, "Card is tall enough to tap and read")
 			assert_gte(card.size.x, 64.0, "Card is wide enough to tap")
 			assert_true(
 				hand_rect.encloses(card.get_global_rect()),
-				"%s: whole hand fits on screen without scrolling" % opp_id
+				"%s: whole hand fits on screen without scrolling %s in %s" % [
+					opp_id, card.get_global_rect(), hand_rect
+				]
 			)
 			var face := card.lock_text if card.locked else card.effect_text
 			assert_false(face.is_empty(), "Card face shows its effect or lock reason")

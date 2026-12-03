@@ -11,6 +11,15 @@ const DEFAULT_AP: int = 3
 const DEFAULT_HAND_SIZE: int = 5
 const INTENT_VERBS_ATTACK := ["threaten", "demand", "charge", "rush", "pressure", "scold"]
 const INTENT_VERBS_TALK_BACK := ["haggle_back", "taunt"]
+## Cards Ren can earn after winning an encounter (one copy each joins the deck).
+const REWARD_CARD_IDS: Array[StringName] = [
+	&"shoulder_check", &"kickstand_kick", &"chilli_packet", &"horn_blast",
+	&"small_talk", &"show_docket", &"share_kopi", &"raincoat_hood",
+	&"duck_behind_bin", &"fake_call", &"deep_breath", &"vault_railing",
+]
+const STARTER_CARD_IDS: Array[StringName] = [
+	&"haggle", &"apologise", &"swing_helmet", &"dodge", &"distract", &"slip_away",
+]
 const INTENT_LABELS := {
 	"threaten": "Threaten",
 	"demand": "Demand",
@@ -49,6 +58,42 @@ static func build_starter_deck() -> Array[CardData]:
 		for _i in range(int(spec[1])):
 			deck.append(card)
 	return deck
+
+
+## Starter deck plus one copy of every extra card the player has unlocked.
+static func build_deck(unlocked: Array[StringName]) -> Array[CardData]:
+	var deck := build_starter_deck()
+	for cid in unlocked:
+		if cid in STARTER_CARD_IDS:
+			continue
+		var card := load_card(cid)
+		if card != null:
+			deck.append(card)
+	return deck
+
+
+static func load_card(card_id: StringName) -> CardData:
+	for path in ["res://data/cards/%s.tres" % card_id, "res://data/cards/enemy/%s.tres" % card_id]:
+		if ResourceLoader.exists(path):
+			return load(path) as CardData
+	return null
+
+
+## Up to `count` distinct reward cards the player does not own yet.
+static func reward_choices(
+	owned: Array[StringName], rng: RandomNumberGenerator, count: int = 3
+) -> Array[CardData]:
+	var pool: Array[StringName] = []
+	for cid in REWARD_CARD_IDS:
+		if not (cid in owned):
+			pool.append(cid)
+	var out: Array[CardData] = []
+	while not pool.is_empty() and out.size() < count:
+		var cid: StringName = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+		var card := load_card(cid)
+		if card != null:
+			out.append(card)
+	return out
 
 
 static func calculate_loss_penalty(current_money: int) -> int:
@@ -108,6 +153,9 @@ func get_current_intent() -> Dictionary:
 		kind = &"guard"
 	elif verb in INTENT_VERBS_TALK_BACK:
 		kind = &"haggle_back"
+	var card: CardData = null
+	if parts.size() > 2:
+		card = load_card(StringName(parts[2].strip_edges()))
 	var title: String = INTENT_LABELS.get(verb, verb.capitalize())
 	var label := title if amount <= 0 else "%s %d" % [title, amount]
 	if state.intent_skipped:
@@ -119,6 +167,8 @@ func get_current_intent() -> Dictionary:
 		"amount": amount,
 		"kind": kind,
 		"skipped": state.intent_skipped,
+		"card": card,
+		"card_name": card.card_name if card != null else title,
 	}
 
 
@@ -168,8 +218,8 @@ func preview_card(card: CardData, _target: Variant = null) -> Dictionary:
 		"playable": true,
 		"reason": "",
 		"ap_before": state.ap,
-		"ap_after": state.ap - card.ap_cost,
-		"ap_delta": -card.ap_cost,
+		"ap_after": state.ap - card.ap_cost + fx.ap_gain,
+		"ap_delta": fx.ap_gain - card.ap_cost,
 		"resolve_before": state.opp_resolve,
 		"resolve_after": fx.resolve_after,
 		"resolve_delta": fx.resolve_after - state.opp_resolve,
@@ -202,6 +252,7 @@ func play_card(card: CardData, _target: Variant = null) -> bool:
 	state.ap -= card.ap_cost
 
 	var fx := _compute_card_effects(card)
+	state.ap += fx.ap_gain
 	state.opp_guard = fx.opp_guard_after
 	state.opp_resolve = fx.resolve_after
 	state.opp_talk = fx.talk_after
@@ -325,18 +376,22 @@ func _compute_card_effects(card: CardData) -> Dictionary:
 	var intent_skipped := state.intent_skipped
 	var opponent_distracted := state.opponent_distracted
 	var outcome_after := state.outcome
+	var ap_gain := 0
 	var parts: PackedStringArray = []
 
 	match card.effect_type:
 		&"fight":
 			var dmg := maxi(0, card.effect_amount)
-			var absorbed := mini(opp_guard_after, dmg)
+			var absorbed := 0 if &"pierce" in card.tags else mini(opp_guard_after, dmg)
 			opp_guard_after -= absorbed
 			var hp_dmg := dmg - absorbed
 			resolve_after = maxi(0, resolve_after - hp_dmg)
 			if absorbed > 0:
 				parts.append("Guard %d -> %d" % [state.opp_guard, opp_guard_after])
 			parts.append("Resolve %d -> %d" % [state.opp_resolve, resolve_after])
+			if card.secondary_amount > 0:
+				block_after += card.secondary_amount
+				parts.append("blocks %d" % block_after)
 			if resolve_after == 0:
 				outcome_after = EncounterState.Outcome.WON_FIGHT
 		&"talk":
@@ -355,7 +410,15 @@ func _compute_card_effects(card: CardData) -> Dictionary:
 			intent_skipped = true
 			opponent_distracted = true
 			var intent_info := get_current_intent()
+			if card.secondary_amount > 0:
+				talk_after = mini(state.opp_max_talk, talk_after + card.secondary_amount)
+				parts.append("Talk %d -> %d" % [state.opp_talk, talk_after])
+				if talk_after >= state.opp_max_talk:
+					outcome_after = EncounterState.Outcome.WON_TALK
 			parts.append("Skips %s, enables Slip Away" % intent_info.label)
+		&"focus":
+			ap_gain = maxi(0, card.effect_amount)
+			parts.append("+%d AP" % ap_gain)
 		&"sneak":
 			outcome_after = EncounterState.Outcome.WON_SNEAK
 			parts.append("Sneak past (ends encounter)")
@@ -368,6 +431,7 @@ func _compute_card_effects(card: CardData) -> Dictionary:
 		"intent_skipped": intent_skipped,
 		"opponent_distracted": opponent_distracted,
 		"outcome_after": outcome_after,
+		"ap_gain": ap_gain,
 		"summary": ", ".join(parts),
 	}
 

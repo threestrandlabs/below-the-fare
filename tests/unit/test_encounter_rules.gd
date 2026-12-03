@@ -229,3 +229,55 @@ func test_composure_loss_outcome_and_cash_penalty() -> void:
 	assert_eq(rules.state.outcome, EncounterState.Outcome.LOST, "Encounter ends in loss")
 	assert_eq(EncounterRules.calculate_loss_penalty(40), 10, "Loses 25% of $40 = $10")
 	assert_eq(EncounterRules.calculate_loss_penalty(0), 0, "No negative cash")
+
+
+func test_new_card_mechanics() -> void:
+	var chilli := EncounterRules.load_card(&"chilli_packet")
+	var shoulder := EncounterRules.load_card(&"shoulder_check")
+	var breath := EncounterRules.load_card(&"deep_breath")
+	var fake := EncounterRules.load_card(&"fake_call")
+	var rules := _make_rules(_collector, [chilli, shoulder, breath, fake])
+	rules.state.opp_guard = 5
+	assert_true(rules.play_card(chilli))
+	assert_eq(rules.state.opp_resolve, rules.state.opp_max_resolve - 3, "Chilli ignores Guard")
+	assert_eq(rules.state.opp_guard, 5, "Guard untouched by pierce")
+	assert_true(rules.play_card(shoulder))
+	assert_eq(rules.state.ren_block, 2, "Shoulder Check also blocks")
+	var ap_before := rules.state.ap
+	var prev := rules.preview_card(breath)
+	assert_true(rules.play_card(breath))
+	assert_eq(rules.state.ap, ap_before + 1, "Deep Breath gains 1 AP")
+	assert_eq(prev.ap_after, rules.state.ap, "Preview matches AP gain")
+	assert_true(rules.play_card(fake))
+	assert_true(rules.state.intent_skipped, "Fake Call skips the move")
+	assert_eq(rules.state.opp_talk, 2, "Fake Call adds Talk")
+
+
+func test_enemy_intents_carry_cards() -> void:
+	for opp in [_collector, _rider, _uncle]:
+		var rules := _make_rules(opp, [])
+		for turn in range(opp.intent_pattern.size()):
+			rules.state.turn_index = turn
+			var intent := rules.get_current_intent()
+			var card: CardData = intent.card
+			assert_not_null(card, "%s turn %d has an enemy card" % [opp.id, turn])
+			assert_true(&"enemy" in card.tags)
+			assert_eq(card.effect_type, intent.kind, "card type matches intent kind")
+			assert_eq(card.effect_amount, intent.amount, "card amount matches intent")
+
+
+func test_deck_grows_with_unlocks_and_rewards_skip_owned() -> void:
+	var base := EncounterRules.build_deck(GameState.DEFAULT_UNLOCKED_CARDS)
+	assert_eq(base.size(), EncounterRules.build_starter_deck().size())
+	var more: Array[StringName] = GameState.DEFAULT_UNLOCKED_CARDS.duplicate()
+	more.append(&"share_kopi")
+	assert_eq(EncounterRules.build_deck(more).size(), base.size() + 1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var picks := EncounterRules.reward_choices(more, rng)
+	assert_eq(picks.size(), 3)
+	for c in picks:
+		assert_ne(c.id, &"share_kopi", "owned cards are not offered")
+	assert_eq(EncounterRules.REWARD_CARD_IDS.size(), 12)
+	for cid in EncounterRules.REWARD_CARD_IDS:
+		assert_not_null(EncounterRules.load_card(cid), "reward card loads: %s" % cid)

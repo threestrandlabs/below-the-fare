@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"duck_behind_bin"
+card_name = "Duck Behind Bin"
+ap_cost = 0
+effect_type = &"block"
+effect_amount = 2
+secondary_amount = 0
+tags = Array[StringName]([&"defend"])
+description = "Crouch behind the green bin. Blocks up to 2 Composure damage."
