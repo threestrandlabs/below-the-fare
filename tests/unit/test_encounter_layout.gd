@@ -81,14 +81,18 @@ func test_portrait_450x999_all_opponents_fit_and_meet_minimums() -> void:
 		assert_gt(card_buttons.size(), 0, "Hand has skill card buttons")
 		var hand_scroll := enc.get("hand_scroll") as ScrollContainer
 		assert_true(hand_scroll.visible, "HandScroll visible in portrait")
+		var hand_rect := hand_scroll.get_global_rect().grow(1.0)
 		for raw_btn in card_buttons:
-			var card_btn := raw_btn as Button
-			assert_gte(card_btn.custom_minimum_size.y, 64.0, "Card button min height >= 64")
-			assert_gte(card_btn.size.y, 64.0, "Card button rendered height >= 64")
-			assert_lte(
-				card_btn.size.x, hand_scroll.size.x + 1.0, "Card button fits HandScroll width"
+			var card := raw_btn as HandCard
+			assert_not_null(card, "Portrait hand uses HandCard playing cards")
+			assert_gte(card.size.y, 110.0, "Card is tall enough to tap and read")
+			assert_gte(card.size.x, 64.0, "Card is wide enough to tap")
+			assert_true(
+				hand_rect.encloses(card.get_global_rect()),
+				"%s: whole hand fits on screen without scrolling" % opp_id
 			)
-			assert_true("\n" in card_btn.text, "Card button shows full effect text without hover")
+			var face := card.lock_text if card.locked else card.effect_text
+			assert_false(face.is_empty(), "Card face shows its effect or lock reason")
 
 		for node in enc.find_children("*", "Label", true, false):
 			var lbl := node as Label

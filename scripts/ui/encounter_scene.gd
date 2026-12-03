@@ -31,7 +31,7 @@ var _selected_index: int = -1
 var _busy: bool = false
 ## Hand buttons start hidden and are dealt in after the opening or an enemy turn.
 var _deal_hidden: bool = false
-var _hand_grid: GridContainer
+var _hand_row: HBoxContainer
 var _end_turn_pulse: Tween
 var _end_turn_stuck: bool = false
 var _bar_tweens: Dictionary = {}
@@ -392,13 +392,13 @@ func _rebuild_hand_buttons() -> void:
 	var st := rules.state
 	if _selected_index >= st.hand.size():
 		_selected_index = -1
-	var parent: Container = _hand_grid if _is_portrait else hand_container
+	var parent: Container = _hand_row if _is_portrait else hand_container
 	for i in range(st.hand.size()):
 		var card := st.hand[i]
 		var check := rules.can_play_card(card)
 		var copies := int(_deck_counts.get(card.id, 1))
 		var copy_word := "copy" if copies == 1 else "copies"
-		var btn := Button.new()
+		var btn: Button = HandCard.new() if _is_portrait else Button.new()
 		btn.tooltip_text = "%s (%d AP) — %d %s in deck (Draw %d / Discard %d)\n%s" % [
 			card.card_name,
 			card.ap_cost,
@@ -426,40 +426,12 @@ func _rebuild_hand_buttons() -> void:
 		_card_buttons.append(btn)
 
 
-## Touch card: name and cost on top, a short effect (or why it is locked) below.
-## No hover on phones, so everything needed to choose is printed on the card.
+## Touch card: everything needed to choose is printed on its face (no hover on phones).
 func _style_portrait_card(btn: Button, idx: int, card: CardData, check: Dictionary) -> void:
-	var selected := idx == _selected_index
-	var line2 := ""
-	if not check.ok:
-		line2 = "Locked: %s" % _short_lock_reason(card)
-	elif selected:
-		line2 = "Tap again to play >>"
-	else:
-		line2 = _card_effect_short(card)
-	btn.text = "%s  (%d AP)\n%s" % [card.card_name, card.ap_cost, line2]
-	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.custom_minimum_size = Vector2(0, 66)
-	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 18)
-	if selected:
-		var box := EncounterLayout.card_box(Color("#3d2616"), NoirTheme.ACCENT_ORANGE, 3)
-		for state_name in ["normal", "hover", "pressed"]:
-			btn.add_theme_stylebox_override(state_name, box)
-		btn.add_theme_color_override("font_color", Color("#ffe2c4"))
-		btn.add_theme_color_override("font_hover_color", Color("#ffe2c4"))
-	elif not check.ok:
-		var dim := EncounterLayout.card_box(Color("#17151bcc"), Color("#2c2933"), 1)
-		for state_name in ["normal", "hover", "pressed"]:
-			btn.add_theme_stylebox_override(state_name, dim)
-		btn.add_theme_color_override("font_color", NoirTheme.TEXT_MUTED)
-		btn.add_theme_color_override("font_hover_color", NoirTheme.TEXT_MUTED)
-	else:
-		var box := EncounterLayout.card_box(NoirTheme.BG_BUTTON, NoirTheme.BORDER_INK, 2)
-		for state_name in ["normal", "hover"]:
-			btn.add_theme_stylebox_override(state_name, box)
+	(btn as HandCard).setup(
+		card.card_name, card.ap_cost, card.effect_type, _card_effect_short(card),
+		not check.ok, _short_lock_reason(card), idx == _selected_index
+	)
 
 
 func _card_effect_short(card: CardData) -> String:
@@ -467,26 +439,26 @@ func _card_effect_short(card: CardData) -> String:
 	var txt: String = prev.summary
 	match card.effect_type:
 		&"fight":
-			txt = "Hits their Guard" if prev.resolve_delta == 0 else "%d Resolve" % prev.resolve_delta
+			txt = "Hits Guard" if prev.resolve_delta == 0 else "%d Resolve" % prev.resolve_delta
 		&"talk":
 			txt = "+%d Talk" % prev.talk_delta
 			if prev.block_delta > 0:
-				txt += ", +%d Block" % prev.block_delta
+				txt += "\n+%d Block" % prev.block_delta
 		&"block":
-			txt = "+%d Block this turn" % prev.block_delta
+			txt = "+%d Block" % prev.block_delta
 		&"distract":
-			txt = "Skip their move"
+			txt = "Skip move"
 		&"sneak":
-			txt = "Escape the fight"
+			txt = "Escape"
 	return txt
 
 
 func _short_lock_reason(card: CardData) -> String:
 	if rules.state.ap < card.ap_cost:
-		return "need %d AP" % card.ap_cost
+		return "Need %d AP" % card.ap_cost
 	if card.effect_type == &"sneak" and not rules.state.opponent_distracted:
-		return "Distract first"
-	return "can't play"
+		return "Distract\nfirst"
+	return "Locked"
 
 
 func _refresh_preview() -> void:
@@ -612,7 +584,10 @@ func _on_card_pressed(idx: int) -> void:
 		# First tap only inspects: no accidental plays while scrolling or reading.
 		AudioManager.play_ui_click()
 		_selected_index = idx
-		_refresh_ui()
+		for i in range(_card_buttons.size()):
+			if _card_buttons[i] is HandCard:
+				(_card_buttons[i] as HandCard).selected = i == idx
+		_refresh_preview()
 		return
 	if not check.ok:
 		AudioManager.play_alert()
@@ -967,13 +942,12 @@ func _set_bar(bar: ProgressBar, value: float) -> void:
 
 
 func _build_fx_nodes() -> void:
-	_hand_grid = GridContainer.new()
-	_hand_grid.name = "HandGrid"
-	_hand_grid.columns = 2
-	_hand_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hand_grid.add_theme_constant_override("h_separation", 8)
-	_hand_grid.add_theme_constant_override("v_separation", 8)
-	hand_container.add_child(_hand_grid)
+	_hand_row = HBoxContainer.new()
+	_hand_row.name = "HandRow"
+	_hand_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hand_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hand_row.add_theme_constant_override("separation", 6)
+	hand_container.add_child(_hand_row)
 
 	fx = EncounterFx.new()
 	fx.name = "FxLayer"

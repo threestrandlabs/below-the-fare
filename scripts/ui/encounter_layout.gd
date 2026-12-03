@@ -61,7 +61,6 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.stage_margin.add_theme_constant_override("margin_bottom", 6)
 		enc.stage_vbox.add_theme_constant_override("separation", 6)
 		enc.panels_hbox.add_theme_constant_override("separation", 8)
-		enc.panels_hbox.size_flags_vertical = Control.SIZE_FILL
 		var compact_comic := make_compact_style(enc._comic_style_landscape, 8, 6)
 		enc.ren_panel.add_theme_stylebox_override("panel", compact_comic)
 		enc.opp_panel.add_theme_stylebox_override("panel", compact_comic)
@@ -79,8 +78,8 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.intent_icon.custom_minimum_size = Vector2(26, 26)
 		enc.intent_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		enc.intent_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		enc.ren_portrait.custom_minimum_size = Vector2(0, 130)
-		enc.opp_portrait.custom_minimum_size = Vector2(0, 130)
+		enc.ren_portrait.custom_minimum_size = Vector2(0, 72)
+		enc.opp_portrait.custom_minimum_size = Vector2(0, 72)
 		enc.ren_composure_bar.custom_minimum_size = Vector2(0, 16)
 		enc.opp_resolve_bar.custom_minimum_size = Vector2(0, 14)
 		enc.opp_talk_bar.custom_minimum_size = Vector2(0, 14)
@@ -101,8 +100,16 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.hand_container.vertical = true
 		enc.hand_container.add_theme_constant_override("separation", 8)
 		enc.hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		enc._hand_grid.visible = true
+		enc._hand_row.visible = true
 		reparent_in_order([enc.hand_container, enc.deck_summary_label], enc.hand_scroll_vbox, 0)
+		# One row of cards that always fits: no scrolling, portraits take the spare height.
+		enc.deck_summary_label.visible = false
+		enc.hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		enc.hand_scroll.size_flags_vertical = Control.SIZE_FILL
+		enc.hand_scroll.custom_minimum_size = Vector2(0, 140)
+		enc.panels_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		for canvas in [enc.ren_portrait, enc.opp_portrait]:
+			canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	else:
 		enc.right_panel.visible = true
 		enc.stage_margin.add_theme_constant_override("margin_left", 20)
@@ -159,7 +166,13 @@ static func apply_stage_layout(enc: Variant, is_portrait: bool) -> void:
 		enc.hand_container.vertical = false
 		enc.hand_container.add_theme_constant_override("separation", 12)
 		enc.hand_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		enc._hand_grid.visible = false
+		enc._hand_row.visible = false
+		enc.deck_summary_label.visible = true
+		enc.hand_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		enc.hand_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		enc.hand_scroll.custom_minimum_size = Vector2.ZERO
+		for canvas in [enc.ren_portrait, enc.opp_portrait]:
+			canvas.size_flags_vertical = Control.SIZE_FILL
 		reparent_in_order([enc.hand_container], enc.bottom_hbox, 0)
 		reparent_in_order([enc.deck_summary_label], enc.right_vbox, enc.right_vbox.get_child_count())
 

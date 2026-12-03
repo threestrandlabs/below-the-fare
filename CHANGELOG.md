@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Portrait encounters show the hand as one row of illustrated playing cards (AP coin, ink type icon, name, effect) that always fits on screen: no scrolling. Tap a card to lift it (PLAY), tap again to play; locked cards dim and say why. Character portraits take the freed height.
+
+### Changed
 - Encounters on touch: tap a card to inspect it, tap again to play (no accidental plays); the hand is a two-column grid and each card shows its effect or why it is locked.
 - When no card is playable, End turn pulses and the preview says what the opponent will do next, so a turn can never feel stuck.
 - Paced turn sequence: cards lift and resolve with floating numbers, flashes and shakes; the opponent's move gets a banner, wind-up, lunge and hit before a fresh hand is dealt in. Bars animate.
