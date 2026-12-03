@@ -12,6 +12,8 @@ const MOVE_TIME := 0.18
 
 var selected_index: int = -1
 var animate: bool = true
+## Desktop uses bigger cards than the phone fan.
+var max_card_width: float = MAX_CARD_WIDTH
 
 
 func _ready() -> void:
@@ -22,8 +24,10 @@ func _ready() -> void:
 func card_size() -> Vector2:
 	var n := maxi(1, get_child_count())
 	var w := minf(
-		MAX_CARD_WIDTH, (size.x - 8.0) / (0.78 * n + 0.22 + _tilt_margin_factor(n) * 2.0)
+		max_card_width, (size.x - 8.0) / (0.78 * n + 0.22 + _tilt_margin_factor(n) * 2.0)
 	)
+	# Never taller than the fan itself (desktop height adapts to the window).
+	w = minf(w, maxf(40.0, size.y - RAISE_PX - ARC_DROP * 4.0 - 6.0) / CARD_ASPECT)
 	return Vector2(w, w * CARD_ASPECT)
 
 
@@ -34,10 +38,12 @@ static func _tilt_margin_factor(n: int) -> float:
 
 
 ## Height the fan needs for a card of the widest possible size plus lift and arc.
-static func needed_height(avail_width: float, n: int = 5) -> float:
+static func needed_height(
+	avail_width: float, n: int = 5, max_width: float = MAX_CARD_WIDTH
+) -> float:
 	var m := maxi(1, n)
 	var w := minf(
-		MAX_CARD_WIDTH, (avail_width - 8.0) / (0.78 * m + 0.22 + _tilt_margin_factor(m) * 2.0)
+		max_width, (avail_width - 8.0) / (0.78 * m + 0.22 + _tilt_margin_factor(m) * 2.0)
 	)
 	return w * CARD_ASPECT + RAISE_PX + ARC_DROP * 4.0 + 6.0
 
